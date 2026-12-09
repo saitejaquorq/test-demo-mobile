@@ -9,17 +9,17 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Sign up with email and password | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Log in to an existing account | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-003 | EPIC-001 | Log out and session expiry | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-004 | EPIC-002 | Enter transcript text to translate | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-005 | EPIC-002 | Select source and target languages | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-006 | EPIC-002 | Receive a machine translation of the transcript text | — | — | — | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
-| US-007 | EPIC-002 | Use the app free of charge | — | — | — | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
-| US-008 | EPIC-003 | Read and copy the translated text on screen | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-009 | EPIC-003 | Download the translation as a plain document | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-010 | EPIC-004 | Save translations to account history | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-011 | EPIC-004 | Revisit a previously saved translation | — | — | — | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
-| US-012 | EPIC-004 | Delete a saved translation | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-013 | EPIC-004 | Keep saved translations private to my account | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-001 | EPIC-001 | Sign up with email and password | US-001, US-001-T1, US-001-T2, US-001-T3 | 1 | POST /auth/signup, api, db, users, web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Log in to an existing account | US-002 | 1 | POST /auth/login, api, db, sessions, users | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-003 | EPIC-001 | Log out and session expiry | US-003 | 1 | POST /auth/logout, api, db, sessions | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-004 | EPIC-002 | Enter transcript text to translate | US-004 | 1 | web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-005 | EPIC-002 | Select source and target languages | US-005 | 2 | web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-006 | EPIC-002 | Receive a machine translation of the transcript text | US-006, US-006-T1, US-006-T2, US-006-T3 | 2 | POST /translations, api, openai, translations, web | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
+| US-007 | EPIC-002 | Use the app free of charge | US-007 | 3 | — | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
+| US-008 | EPIC-003 | Read and copy the translated text on screen | US-008 | 2 | web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-009 | EPIC-003 | Download the translation as a plain document | US-009 | 3 | GET /translations/{id}/document, api, translations, web | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-010 | EPIC-004 | Save translations to account history | US-010 | 2 | GET /translations, POST /translations, api, db, translations | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-011 | EPIC-004 | Revisit a previously saved translation | US-011 | 3 | GET /translations/{id}, api, translations, web | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
+| US-012 | EPIC-004 | Delete a saved translation | US-012 | 3 | DELETE /translations/{id}, api, db, translations | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-013 | EPIC-004 | Keep saved translations private to my account | US-013 | 3 | DELETE /translations/{id}, GET /translations, GET /translations/{id}, api, db, sessions, translations | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
 <!-- sdlc:auto:end matrix -->
