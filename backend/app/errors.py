@@ -28,3 +28,8 @@ WEAK_PASSWORD = ErrorCode(
 # POST /auth/login (AC-005, NFR-003): wrong email or password. Generic on purpose: it
 # never says which of the two was wrong, nor whether the email has an account.
 INVALID_CREDENTIALS = ErrorCode(401, "Invalid email or password.")
+
+# POST /auth/logout and any protected route (AC-006, AC-007): the session has already
+# been revoked (signed out once already) or has expired from inactivity. Either way the
+# token no longer authenticates, so the student must log in again.
+SESSION_INVALID = ErrorCode(401, "Session is no longer valid. Please log in again.")

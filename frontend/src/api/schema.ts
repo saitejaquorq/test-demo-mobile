@@ -55,6 +55,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Revokes the current session (AC-006): it can no longer authenticate any request,
+         *     including a second logout attempt with the same token.
+         */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -104,6 +125,17 @@ export interface components {
         LoginResponse: {
             /** Token */
             token: string;
+        };
+        /**
+         * LogoutResponse
+         * @description What POST /auth/logout returns: confirmation that the session was revoked (AC-006).
+         */
+        LogoutResponse: {
+            /**
+             * Message
+             * @default Signed out.
+             */
+            message: string;
         };
         /**
          * SignupRequest
@@ -232,6 +264,33 @@ export interface operations {
             };
             /** @description Password must be at least 8 characters long and include a letter and a number. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+            /** @description Session is no longer valid. Please log in again. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

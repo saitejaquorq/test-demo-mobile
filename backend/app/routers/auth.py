@@ -7,17 +7,19 @@ immediately, the same token shape /auth/login returns.
 """
 
 import re
+from datetime import UTC, datetime
 from typing import Annotated
 
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, ensure_user, find_user, issue_token
+from app.auth import USER_ROLE, current_session, ensure_user, find_user, issue_token
 from app.database import get_db
 from app.email import send_confirmation_email
-from app.errors import EMAIL_ALREADY_REGISTERED, INVALID_EMAIL, WEAK_PASSWORD
-from app.schemas import SignupRequest, SignupResponse
+from app.errors import EMAIL_ALREADY_REGISTERED, INVALID_EMAIL, SESSION_INVALID, WEAK_PASSWORD
+from app.models import Session as UserSession
+from app.schemas import LogoutResponse, SignupRequest, SignupResponse
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -61,3 +63,22 @@ def signup(body: SignupRequest, session: Annotated[Session, Depends(get_db)]) ->
     assert user is not None  # just created, in the same transaction
     send_confirmation_email(email)
     return SignupResponse(token=issue_token(user))
+
+
+@router.post(
+    "/logout",
+    response_model=LogoutResponse,
+    responses={
+        SESSION_INVALID.status_code: {"description": SESSION_INVALID.message},
+    },
+)
+def logout(
+    record: Annotated[UserSession, Depends(current_session)],
+    session: Annotated[Session, Depends(get_db)],
+) -> LogoutResponse:
+    """Revokes the current session (AC-006): it can no longer authenticate any request,
+    including a second logout attempt with the same token."""
+    record.revoked_at = datetime.now(UTC)
+    session.add(record)
+    session.commit()
+    return LogoutResponse()

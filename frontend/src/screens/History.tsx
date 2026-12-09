@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { getSessionToken } from "@/lib/api";
 
 const { Button, Label, Select, Empty } = UI;
 
@@ -106,7 +107,7 @@ export default function Screen() {
   const navigate = useNavigate();
   const [rows, setRows] = React.useState(TRANSLATIONS);
   const [target, setTarget] = React.useState("all");
-  const [view, setView] = React.useState("ready");
+  const [view, setView] = React.useState(() => (getSessionToken() ? "ready" : "locked"));
   const [pending, setPending] = React.useState(null);
   const [notice, setNotice] = React.useState(null);
   const cancelRef = React.useRef(null);

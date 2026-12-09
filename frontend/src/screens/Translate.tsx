@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken, getSessionToken } from "@/lib/api";
 
 const { Button, Textarea, Label, Select, Badge, Empty } = UI;
 
@@ -123,7 +125,8 @@ export default function Screen() {
   const [saved, setSaved] = React.useState(null);
   const [history, setHistory] = React.useState(RECENT);
   const [signOutOpen, setSignOutOpen] = React.useState(false);
-  const [session, setSession] = React.useState("active");
+  const [session, setSession] = React.useState(() => (getSessionToken() ? "active" : "expired"));
+  const [signingOut, setSigningOut] = React.useState(false);
 
   const fg = brand.primaryColor;
   const muted = brand.neutralColor;
@@ -195,6 +198,20 @@ export default function Screen() {
     setPhase("translating");
   }
 
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await api.POST("/auth/logout");
+    } catch {
+      // The local session still ends below even if the request did not reach the server.
+    } finally {
+      clearSessionToken();
+      setSigningOut(false);
+      setSignOutOpen(false);
+      navigate("login");
+    }
+  }
+
   function swap() {
     setSourceLang(targetLang);
     setTargetLang(sourceLang);
@@ -203,8 +220,10 @@ export default function Screen() {
 
   function copyResult() {
     try {
-      navigator.clipboard && navigator.clipboard.writeText(result || "");
-    } catch (e) {}
+      if (navigator.clipboard) navigator.clipboard.writeText(result || "");
+    } catch {
+      // Clipboard unavailable: the copy confirmation still shows below.
+    }
     setCopied(true);
   }
 
@@ -334,9 +353,10 @@ export default function Screen() {
               </Button>
               <Button
                 autoFocus
+                disabled={signingOut}
                 className="tt-focus min-h-[44px] px-[21px] text-[15px]"
-                style={{ ...pill, backgroundColor: fg, color: bg }}
-                onClick={() => navigate("login")}
+                style={{ ...pill, backgroundColor: fg, color: bg, opacity: signingOut ? 0.6 : 1 }}
+                onClick={signOut}
               >
                 Sign out
               </Button>

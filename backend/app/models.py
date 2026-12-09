@@ -30,3 +30,7 @@ class Session(Base):
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Sliding idle-expiry (AC-007): refreshed on every authenticated request, and checked
+    # against SESSION_IDLE_TIMEOUT_MINUTES. Revoked sign-out (AC-006) sets revoked_at.
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

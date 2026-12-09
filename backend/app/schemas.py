@@ -43,3 +43,9 @@ class SignupResponse(ApiModel):
     """What POST /auth/signup returns: an opaque session token, never the password."""
 
     token: str
+
+
+class LogoutResponse(ApiModel):
+    """What POST /auth/logout returns: confirmation that the session was revoked (AC-006)."""
+
+    message: str = "Signed out."

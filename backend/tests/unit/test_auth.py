@@ -6,10 +6,12 @@ are plain unit tests of the service functions and should not require a running d
 
 import secrets
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
 from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,13 +20,15 @@ from app.auth import (
     _SECRET,
     USER_ROLE,
     create_session,
+    current_session,
     ensure_user,
+    find_session_by_token,
     find_user,
     issue_token,
     verify_password,
 )
 from app.database import Base
-from app.errors import INVALID_CREDENTIALS
+from app.errors import INVALID_CREDENTIALS, SESSION_INVALID
 from app.models import Session as UserSession
 
 
@@ -107,3 +111,84 @@ def test_ac005_no_session_is_created_on_a_failed_login(session: Session) -> None
         _login(session, "ghost@example.com", secrets.token_urlsafe(16))
 
     assert session.scalars(select(UserSession)).all() == []
+
+
+def _credentials(token: str) -> HTTPAuthorizationCredentials:
+    return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+
+def test_ac006_logout_revokes_the_session_so_it_no_longer_authenticates(
+    session: Session,
+) -> None:
+    pw = secrets.token_urlsafe(16)
+    ensure_user(session, email="alice@example.com", password=pw, role=USER_ROLE)
+    token = _login(session, "alice@example.com", pw)
+
+    record = current_session(_credentials(token), session)
+    record.revoked_at = datetime.now(UTC)
+    session.add(record)
+    session.commit()
+
+    with pytest.raises(HTTPException) as excinfo:
+        current_session(_credentials(token), session)
+
+    assert excinfo.value.status_code == SESSION_INVALID.status_code
+    assert excinfo.value.detail == SESSION_INVALID.message
+
+
+def test_ac006_logging_out_an_already_revoked_session_is_rejected(session: Session) -> None:
+    pw = secrets.token_urlsafe(16)
+    ensure_user(session, email="alice@example.com", password=pw, role=USER_ROLE)
+    token = _login(session, "alice@example.com", pw)
+
+    record = find_session_by_token(session, token)
+    assert record is not None
+    record.revoked_at = datetime.now(UTC)
+    session.add(record)
+    session.commit()
+
+    with pytest.raises(HTTPException) as excinfo:
+        current_session(_credentials(token), session)
+
+    assert excinfo.value.status_code == SESSION_INVALID.status_code
+
+
+def test_ac007_an_idle_session_past_the_timeout_is_rejected(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SESSION_IDLE_TIMEOUT_MINUTES", "2")
+    pw = secrets.token_urlsafe(16)
+    ensure_user(session, email="ben@example.com", password=pw, role=USER_ROLE)
+    token = _login(session, "ben@example.com", pw)
+
+    record = find_session_by_token(session, token)
+    assert record is not None
+    record.last_seen_at = datetime.now(UTC) - timedelta(minutes=3)
+    session.add(record)
+    session.commit()
+
+    with pytest.raises(HTTPException) as excinfo:
+        current_session(_credentials(token), session)
+
+    assert excinfo.value.status_code == SESSION_INVALID.status_code
+    assert excinfo.value.detail == SESSION_INVALID.message
+
+
+def test_ac007_a_session_within_the_idle_window_stays_valid_and_slides_forward(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SESSION_IDLE_TIMEOUT_MINUTES", "2")
+    pw = secrets.token_urlsafe(16)
+    ensure_user(session, email="ben@example.com", password=pw, role=USER_ROLE)
+    token = _login(session, "ben@example.com", pw)
+
+    record = find_session_by_token(session, token)
+    assert record is not None
+    record.last_seen_at = datetime.now(UTC) - timedelta(minutes=1)
+    session.add(record)
+    session.commit()
+
+    refreshed = current_session(_credentials(token), session)
+
+    assert refreshed.revoked_at is None
+    assert datetime.now(UTC) - refreshed.last_seen_at.replace(tzinfo=UTC) < timedelta(seconds=5)
