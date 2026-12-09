@@ -8,27 +8,89 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Label, Select, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Plus, X, FileText, Clock, Trash, Filter, AlertCircle, CheckCircle } = Icons;
 
 const PRODUCT = "Test-demo-mobile";
 
 const LANG = {
-  es: "Spanish", en: "English", fr: "French", de: "German",
-  zh: "Chinese", pl: "Polish", pt: "Portuguese", it: "Italian", uk: "Ukrainian",
+  es: "Spanish",
+  en: "English",
+  fr: "French",
+  de: "German",
+  zh: "Chinese",
+  pl: "Polish",
+  pt: "Portuguese",
+  it: "Italian",
+  uk: "Ukrainian",
 };
 
 const TRANSLATIONS = [
-  { id: "t-9142", title: "Expediente académico, Universidad de Salamanca", source_language: "es", target_language: "en", words: 1284, saved: "9 Dec 2026, 14:02" },
-  { id: "t-9138", title: "Relevé de notes, Université Lumière Lyon 2", source_language: "fr", target_language: "en", words: 842, saved: "7 Dec 2026, 09:18" },
-  { id: "t-9131", title: "Bachelorzeugnis, TU Darmstadt", source_language: "de", target_language: "en", words: 1106, saved: "5 Dec 2026, 20:44" },
-  { id: "t-9127", title: "成绩单, Fudan University", source_language: "zh", target_language: "en", words: 968, saved: "3 Dec 2026, 11:07" },
-  { id: "t-9120", title: "Suplement do dyplomu, Uniwersytet Jagielloński", source_language: "pl", target_language: "en", words: 1540, saved: "1 Dec 2026, 16:52" },
-  { id: "t-9114", title: "Histórico escolar, Universidade de São Paulo", source_language: "pt", target_language: "es", words: 1018, saved: "28 Nov 2026, 08:31" },
-  { id: "t-9109", title: "Attestato di laurea, Università di Bologna", source_language: "it", target_language: "en", words: 604, saved: "26 Nov 2026, 19:05" },
-  { id: "t-9103", title: "Академічна довідка, КНУ імені Шевченка", source_language: "uk", target_language: "de", words: 1212, saved: "22 Nov 2026, 13:40" },
+  {
+    id: "t-9142",
+    title: "Expediente académico, Universidad de Salamanca",
+    source_language: "es",
+    target_language: "en",
+    words: 1284,
+    saved: "9 Dec 2026, 14:02",
+  },
+  {
+    id: "t-9138",
+    title: "Relevé de notes, Université Lumière Lyon 2",
+    source_language: "fr",
+    target_language: "en",
+    words: 842,
+    saved: "7 Dec 2026, 09:18",
+  },
+  {
+    id: "t-9131",
+    title: "Bachelorzeugnis, TU Darmstadt",
+    source_language: "de",
+    target_language: "en",
+    words: 1106,
+    saved: "5 Dec 2026, 20:44",
+  },
+  {
+    id: "t-9127",
+    title: "成绩单, Fudan University",
+    source_language: "zh",
+    target_language: "en",
+    words: 968,
+    saved: "3 Dec 2026, 11:07",
+  },
+  {
+    id: "t-9120",
+    title: "Suplement do dyplomu, Uniwersytet Jagielloński",
+    source_language: "pl",
+    target_language: "en",
+    words: 1540,
+    saved: "1 Dec 2026, 16:52",
+  },
+  {
+    id: "t-9114",
+    title: "Histórico escolar, Universidade de São Paulo",
+    source_language: "pt",
+    target_language: "es",
+    words: 1018,
+    saved: "28 Nov 2026, 08:31",
+  },
+  {
+    id: "t-9109",
+    title: "Attestato di laurea, Università di Bologna",
+    source_language: "it",
+    target_language: "en",
+    words: 604,
+    saved: "26 Nov 2026, 19:05",
+  },
+  {
+    id: "t-9103",
+    title: "Академічна довідка, КНУ імені Шевченка",
+    source_language: "uk",
+    target_language: "de",
+    words: 1212,
+    saved: "22 Nov 2026, 13:40",
+  },
 ];
 
 const STATES = [
@@ -66,7 +128,13 @@ export default function Screen() {
   const items = filtered.map((r) => ({
     id: r.id,
     title: r.title,
-    subtitle: LANG[r.source_language] + " to " + LANG[r.target_language] + ", " + r.words.toLocaleString("en-GB") + " words",
+    subtitle:
+      LANG[r.source_language] +
+      " to " +
+      LANG[r.target_language] +
+      ", " +
+      r.words.toLocaleString("en-GB") +
+      " words",
     meta: "Saved " + r.saved,
     badge: r.source_language.toUpperCase() + " → " + r.target_language.toUpperCase(),
   }));
@@ -82,7 +150,9 @@ export default function Screen() {
   const emptyText =
     target === "all"
       ? "Nothing saved yet. Finished translations land here."
-      : "No translations into " + LANG[target] + " yet. Clear the filter to see every saved translation.";
+      : "No translations into " +
+        LANG[target] +
+        " yet. Clear the filter to see every saved translation.";
 
   const chip = (active) => ({
     borderRadius: 99,
@@ -92,7 +162,8 @@ export default function Screen() {
     color: active ? brand.backgroundColor : brand.primaryColor,
     border: "1px solid " + (active ? brand.primaryColor : "rgba(23,23,23,0.10)"),
     boxShadow: active ? "none" : "rgba(255,255,255,0.35) 0px 1px 0px 0px inset",
-    transition: "background-color 200ms cubic-bezier(0.2,0.75,0.2,1), color 200ms cubic-bezier(0.2,0.75,0.2,1)",
+    transition:
+      "background-color 200ms cubic-bezier(0.2,0.75,0.2,1), color 200ms cubic-bezier(0.2,0.75,0.2,1)",
   });
 
   return (
@@ -119,17 +190,27 @@ export default function Screen() {
       <header className="mb-[21px] p-[21px] sm:p-[35px]" style={{ ...glass, borderRadius: 50 }}>
         <div className="flex flex-wrap items-end justify-between gap-[21px]">
           <div className="max-w-md">
-            <h1 className="font-semibold tracking-tight" style={{ fontFamily: brand.fontHeading, fontSize: 32, lineHeight: 1.15 }}>
+            <h1
+              className="font-semibold tracking-tight"
+              style={{ fontFamily: brand.fontHeading, fontSize: 32, lineHeight: 1.15 }}
+            >
               My translations
             </h1>
             <p className="mt-[7px]" style={{ fontSize: 15, color: brand.neutralColor }}>
-              Signed in as l.ferrer@alumnos.usal.es. Only this account can open, download or delete these transcripts.
+              Signed in as l.ferrer@alumnos.usal.es. Only this account can open, download or delete
+              these transcripts.
             </p>
           </div>
           <Button
             onClick={() => navigate("translate")}
             className="min-h-[44px]"
-            style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+            style={{
+              backgroundColor: brand.primaryColor,
+              color: brand.backgroundColor,
+              borderRadius: 99,
+              fontSize: 15,
+              paddingInline: 21,
+            }}
           >
             <Plus size={16} aria-hidden="true" /> Translate a transcript
           </Button>
@@ -158,15 +239,27 @@ export default function Screen() {
 
       {view === "locked" ? (
         <section className="tdm-rise p-[35px] text-center" style={{ ...glass, borderRadius: 50 }}>
-          <h2 className="font-semibold" style={{ fontSize: 16 }}>Your session has ended</h2>
-          <p className="mx-auto mt-[7px] max-w-sm" style={{ fontSize: 15, color: brand.neutralColor }}>
-            Saved transcripts stay hidden while you are signed out, including on a shared computer. Log in again to open your history.
+          <h2 className="font-semibold" style={{ fontSize: 16 }}>
+            Your session has ended
+          </h2>
+          <p
+            className="mx-auto mt-[7px] max-w-sm"
+            style={{ fontSize: 15, color: brand.neutralColor }}
+          >
+            Saved transcripts stay hidden while you are signed out, including on a shared computer.
+            Log in again to open your history.
           </p>
           <div className="mt-[21px]">
             <Button
               onClick={() => navigate("login")}
               className="min-h-[44px]"
-              style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+              style={{
+                backgroundColor: brand.primaryColor,
+                color: brand.backgroundColor,
+                borderRadius: 99,
+                fontSize: 15,
+                paddingInline: 21,
+              }}
             >
               Log in
             </Button>
@@ -178,17 +271,29 @@ export default function Screen() {
             <AlertCircle size={16} aria-hidden="true" /> We could not load your history
           </h2>
           <p className="mt-[7px] max-w-md" style={{ fontSize: 15, color: brand.neutralColor }}>
-            The request to your account timed out. Nothing was changed or deleted. Try again, or start a new translation while we reconnect.
+            The request to your account timed out. Nothing was changed or deleted. Try again, or
+            start a new translation while we reconnect.
           </p>
           <div className="mt-[21px] flex flex-wrap gap-[12px]">
             <Button
               onClick={() => setView("ready")}
               className="min-h-[44px]"
-              style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+              style={{
+                backgroundColor: brand.primaryColor,
+                color: brand.backgroundColor,
+                borderRadius: 99,
+                fontSize: 15,
+                paddingInline: 21,
+              }}
             >
               Try again
             </Button>
-            <Button variant="secondary" onClick={() => navigate("translate")} className="min-h-[44px]" style={{ borderRadius: 99, fontSize: 15, paddingInline: 21 }}>
+            <Button
+              variant="secondary"
+              onClick={() => navigate("translate")}
+              className="min-h-[44px]"
+              style={{ borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+            >
               Translate a transcript
             </Button>
           </div>
@@ -202,7 +307,13 @@ export default function Screen() {
               <Button
                 onClick={() => navigate("translate")}
                 className="min-h-[44px]"
-                style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+                style={{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  borderRadius: 99,
+                  fontSize: 15,
+                  paddingInline: 21,
+                }}
               >
                 <Plus size={16} aria-hidden="true" /> Translate a transcript
               </Button>
@@ -217,32 +328,54 @@ export default function Screen() {
               style={{ ...glass, borderRadius: 99, fontSize: 15, color: brand.neutralColor }}
             >
               <Clock size={16} aria-hidden="true" />
-              Showing your last synced list from 14:06. Anything you translate now appears here when the connection returns.
+              Showing your last synced list from 14:06. Anything you translate now appears here when
+              the connection returns.
             </p>
           ) : null}
 
           <div className="mb-[12px] flex flex-wrap items-center justify-between gap-[12px]">
             <h2 className="font-semibold" style={{ fontSize: 16 }}>
-              <span style={{ fontVariantNumeric: "tabular-nums" }}>{rows.length}</span> saved, newest first
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{rows.length}</span> saved,
+              newest first
             </h2>
             <p style={{ fontSize: 15, color: brand.neutralColor }}>Filter by target language</p>
           </div>
 
-          <div className="mb-[16px] flex flex-wrap gap-[7px]" role="group" aria-label="Filter by target language">
-            <button type="button" aria-pressed={target === "all"} onClick={() => setTarget("all")} className="px-[21px]" style={chip(target === "all")}>
+          <div
+            className="mb-[16px] flex flex-wrap gap-[7px]"
+            role="group"
+            aria-label="Filter by target language"
+          >
+            <button
+              type="button"
+              aria-pressed={target === "all"}
+              onClick={() => setTarget("all")}
+              className="px-[21px]"
+              style={chip(target === "all")}
+            >
               All <span style={{ fontVariantNumeric: "tabular-nums" }}>{rows.length}</span>
             </button>
             {targets.map((code) => {
               const count = rows.filter((r) => r.target_language === code).length;
               return (
-                <button key={code} type="button" aria-pressed={target === code} onClick={() => setTarget(code)} className="px-[21px]" style={chip(target === code)}>
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={target === code}
+                  onClick={() => setTarget(code)}
+                  className="px-[21px]"
+                  style={chip(target === code)}
+                >
                   {LANG[code]} <span style={{ fontVariantNumeric: "tabular-nums" }}>{count}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="p-[12px] sm:p-[21px]" style={{ ...glass, borderRadius: 50, fontVariantNumeric: "tabular-nums" }}>
+          <div
+            className="p-[12px] sm:p-[21px]"
+            style={{ ...glass, borderRadius: 50, fontVariantNumeric: "tabular-nums" }}
+          >
             <DataList
               items={items}
               layout="rows"
@@ -257,9 +390,15 @@ export default function Screen() {
             />
           </div>
 
-          <p className="mt-[16px] flex items-start gap-[7px]" style={{ fontSize: 15, color: brand.neutralColor }}>
+          <p
+            className="mt-[16px] flex items-start gap-[7px]"
+            style={{ fontSize: 15, color: brand.neutralColor }}
+          >
             <FileText size={16} aria-hidden="true" className="mt-[3px] shrink-0" />
-            Deleting a translation removes the transcript text and the translation from {PRODUCT} for good.
+            Deleting a translation removes the transcript text and the translation from {
+              PRODUCT
+            }{" "}
+            for good.
           </p>
         </>
       )}
@@ -299,15 +438,22 @@ export default function Screen() {
               backgroundColor: "rgba(255,255,255,0.94)",
               border: "1px solid rgba(23,23,23,0.08)",
               borderRadius: 50,
-              boxShadow: "rgba(109,108,103,0.15) 0px -18px 28px 0px, rgba(0,0,0,0.05) 0px 1px 2px 0px",
+              boxShadow:
+                "rgba(109,108,103,0.15) 0px -18px 28px 0px, rgba(0,0,0,0.05) 0px 1px 2px 0px",
               backdropFilter: "blur(14px)",
             }}
           >
             <h2 id="delete-title" className="font-semibold" style={{ fontSize: 16 }}>
               Delete this translation?
             </h2>
-            <p id="delete-desc" className="mt-[7px]" style={{ fontSize: 15, color: brand.neutralColor }}>
-              {pending.title} ({LANG[pending.source_language]} to {LANG[pending.target_language]}, saved {pending.saved}) leaves your history and cannot be opened again. You can always translate the transcript once more.
+            <p
+              id="delete-desc"
+              className="mt-[7px]"
+              style={{ fontSize: 15, color: brand.neutralColor }}
+            >
+              {pending.title} ({LANG[pending.source_language]} to {LANG[pending.target_language]},
+              saved {pending.saved}) leaves your history and cannot be opened again. You can always
+              translate the transcript once more.
             </p>
             <div className="mt-[21px] flex flex-wrap justify-end gap-[12px]">
               <Button
@@ -322,7 +468,13 @@ export default function Screen() {
               <Button
                 onClick={confirmDelete}
                 className="min-h-[44px]"
-                style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+                style={{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  borderRadius: 99,
+                  fontSize: 15,
+                  paddingInline: 21,
+                }}
               >
                 <Trash size={16} aria-hidden="true" /> Delete translation
               </Button>

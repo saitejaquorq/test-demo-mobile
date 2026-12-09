@@ -8,9 +8,8 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Tabs, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Plus, Check, Trash, Download, ArrowLeft, AlertCircle } = Icons;
 
 const PRODUCT = "Test-demo-mobile";
@@ -172,15 +171,18 @@ export default function Screen() {
     display: "inline-flex",
     alignItems: "center",
     gap: "7px",
-    transition: "transform 200ms cubic-bezier(0.2,0.75,0.2,1), background-color 200ms cubic-bezier(0.2,0.75,0.2,1)",
+    transition:
+      "transform 200ms cubic-bezier(0.2,0.75,0.2,1), background-color 200ms cubic-bezier(0.2,0.75,0.2,1)",
     background: kind === "primary" ? brand.primaryColor : "rgba(255,255,255,0.7)",
     color: kind === "primary" ? brand.backgroundColor : "var(--brand-fg)",
-    border: kind === "primary" ? "1px solid " + brand.primaryColor : "1px solid rgba(23,23,23,0.16)",
+    border:
+      kind === "primary" ? "1px solid " + brand.primaryColor : "1px solid rgba(23,23,23,0.16)",
   });
 
   const copy = () => {
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(record.translated_text);
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(record.translated_text);
     } catch (e) {}
     setNotice("Translation copied. " + record.chars + " characters are on your clipboard.");
   };
@@ -204,13 +206,24 @@ export default function Screen() {
         <ArrowLeft size={16} aria-hidden="true" />
         My translations
       </button>
-      <h1 className="text-[28px] font-semibold leading-[1.2]" style={{ ...fg, fontFamily: brand.fontHeading }}>
-        {state === "denied" ? "This translation is not yours" : record.source_language + " to " + record.target_language}
+      <h1
+        className="text-[28px] font-semibold leading-[1.2]"
+        style={{ ...fg, fontFamily: brand.fontHeading }}
+      >
+        {state === "denied"
+          ? "This translation is not yours"
+          : record.source_language + " to " + record.target_language}
       </h1>
       <p className="mt-[7px] text-[15px]" style={{ ...muted, fontVariantNumeric: "tabular-nums" }}>
         {state === "denied"
           ? "Saved transcripts stay inside the account that made them."
-          : "Saved " + record.created_at + ". " + record.chars + " characters, " + record.words + " words."}
+          : "Saved " +
+            record.created_at +
+            ". " +
+            record.chars +
+            " characters, " +
+            record.words +
+            " words."}
       </p>
     </header>
   );
@@ -258,12 +271,16 @@ export default function Screen() {
 
         {state === "error" && (
           <div style={slab} className="p-[21px] md:p-[36px]">
-            <h2 className="mb-[7px] flex items-center gap-[7px] text-[16px] font-semibold" style={fg}>
+            <h2
+              className="mb-[7px] flex items-center gap-[7px] text-[16px] font-semibold"
+              style={fg}
+            >
               <AlertCircle size={18} aria-hidden="true" />
               The saved translation did not open
             </h2>
             <p className="mb-[21px] max-w-[60ch] text-[15px] leading-[1.6]" style={muted}>
-              The connection dropped while loading translation {record.id}. Nothing was changed or deleted. Try opening it again.
+              The connection dropped while loading translation {record.id}. Nothing was changed or
+              deleted. Try opening it again.
             </p>
             <div className="flex flex-wrap gap-[12px]">
               <button type="button" style={pill("primary")} onClick={() => setState("ready")}>
@@ -282,8 +299,8 @@ export default function Screen() {
               Only the student who saved it can open it
             </h2>
             <p className="mb-[21px] max-w-[60ch] text-[15px] leading-[1.6]" style={muted}>
-              Translation {record.id} belongs to another {PRODUCT} account. If this transcript is yours, sign in with the email
-              address you used when you saved it.
+              Translation {record.id} belongs to another {PRODUCT} account. If this transcript is
+              yours, sign in with the email address you used when you saved it.
             </p>
             <div className="flex flex-wrap gap-[12px]">
               <button type="button" style={pill("primary")} onClick={() => navigate("login")}>
@@ -343,7 +360,12 @@ export default function Screen() {
                 </button>
               </div>
 
-              <p role="status" aria-live="polite" className="mb-[16px] min-h-[21px] text-[15px]" style={fg}>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mb-[16px] min-h-[21px] text-[15px]"
+                style={fg}
+              >
                 {notice}
               </p>
 
@@ -363,11 +385,16 @@ export default function Screen() {
                     Delete this translation permanently?
                   </h2>
                   <p className="mb-[16px] max-w-[60ch] text-[15px] leading-[1.6]" style={muted}>
-                    The transcript you pasted and its {record.target_language} translation are removed from your account. Copy or
-                    download it first if you still need it.
+                    The transcript you pasted and its {record.target_language} translation are
+                    removed from your account. Copy or download it first if you still need it.
                   </p>
                   <div className="flex flex-wrap gap-[12px]">
-                    <button type="button" ref={keepRef} style={pill("ghost")} onClick={() => setConfirming(false)}>
+                    <button
+                      type="button"
+                      ref={keepRef}
+                      style={pill("ghost")}
+                      onClick={() => setConfirming(false)}
+                    >
                       Keep translation
                     </button>
                     <button type="button" style={pill("primary")} onClick={remove}>
@@ -378,29 +405,55 @@ export default function Screen() {
                 </div>
               )}
 
-              <Tabs tabs={TABS} active={tab} onChange={(k) => setTab(k && k.key ? k.key : k)} className="mb-[21px]" />
+              <Tabs
+                tabs={TABS}
+                active={tab}
+                onChange={(k) => setTab(k && k.key ? k.key : k)}
+                className="mb-[21px]"
+              />
 
               <div key={tab} className="tt-rise">
                 {tab === "translation" && (
-                  <Pane heading="Translation" lang={record.target_language} text={record.translated_text} />
+                  <Pane
+                    heading="Translation"
+                    lang={record.target_language}
+                    text={record.translated_text}
+                  />
                 )}
                 {tab === "source" && (
-                  <Pane heading="Original transcript" lang={record.source_language} text={record.source_text} tone="muted" />
+                  <Pane
+                    heading="Original transcript"
+                    lang={record.source_language}
+                    text={record.source_text}
+                    tone="muted"
+                  />
                 )}
                 {tab === "side" && (
                   <div className="grid gap-[21px] md:grid-cols-2">
-                    <Pane heading="Original transcript" lang={record.source_language} text={record.source_text} tone="muted" />
-                    <Pane heading="Translation" lang={record.target_language} text={record.translated_text} />
+                    <Pane
+                      heading="Original transcript"
+                      lang={record.source_language}
+                      text={record.source_text}
+                      tone="muted"
+                    />
+                    <Pane
+                      heading="Translation"
+                      lang={record.target_language}
+                      text={record.translated_text}
+                    />
                   </div>
                 )}
               </div>
 
-              <div className="mt-[21px] flex items-start gap-[7px] text-[15px] leading-[1.6]" style={muted}>
+              <div
+                className="mt-[21px] flex items-start gap-[7px] text-[15px] leading-[1.6]"
+                style={muted}
+              >
                 <AlertCircle size={16} aria-hidden="true" className="mt-[3px] shrink-0" />
                 <p className="max-w-[70ch]">
-                  Machine translation. It is not certified, notarised or stamped, and grades are left exactly as your institution
-                  wrote them. Only you can open this translation, and the text was sent to the translation service for this
-                  translation only.
+                  Machine translation. It is not certified, notarised or stamped, and grades are
+                  left exactly as your institution wrote them. Only you can open this translation,
+                  and the text was sent to the translation service for this translation only.
                 </p>
               </div>
             </div>
@@ -414,7 +467,11 @@ export default function Screen() {
                   title="Nothing else saved yet"
                   description="Every transcript you translate is saved here so you can read it again without pasting it twice."
                   action={
-                    <button type="button" style={pill("primary")} onClick={() => navigate("translate")}>
+                    <button
+                      type="button"
+                      style={pill("primary")}
+                      onClick={() => navigate("translate")}
+                    >
                       <Plus size={16} aria-hidden="true" />
                       Translate a transcript
                     </button>
@@ -453,7 +510,10 @@ export default function Screen() {
                 setNotice("");
               }}
               className="underline underline-offset-4"
-              style={{ minHeight: "44px", color: s === state ? brand.primaryColor : "var(--brand-fg-muted)" }}
+              style={{
+                minHeight: "44px",
+                color: s === state ? brand.primaryColor : "var(--brand-fg-muted)",
+              }}
               aria-pressed={s === state}
             >
               {s}

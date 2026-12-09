@@ -30,3 +30,16 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class SignupRequest(ApiModel):
+    """Body of POST /auth/signup: an email and a password meeting the stated requirements."""
+
+    email: str
+    password: str
+
+
+class SignupResponse(ApiModel):
+    """What POST /auth/signup returns: an opaque session token, never the password."""
+
+    token: str
