@@ -2,6 +2,285 @@
 openapi: 3.1.0
 info:
   title: Test-demo-mobile
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Verify email and password; on success create a server-side session
+        and return the opaque token in the body. On failure r
+      description: Verify email and password; on success create a server-side session
+        and return the opaque token in the body. On failure return a generic invalid-credentials
+        message.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '{ token, user: { id, email } } or 401 invalid credentials'
+  /auth/logout:
+    post:
+      summary: Revoke the current session server-side so the token can no longer access
+        protected routes.
+      description: Revoke the current session server-side so the token can no longer
+        access protected routes.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (empty)
+      responses:
+        '200':
+          description: 204 No Content
+      security:
+      - bearerAuth: []
+  /auth/password-reset/confirm:
+    post:
+      summary: Set a new password using a valid reset token and store it hashed.
+      description: Set a new password using a valid reset token and store it hashed.
+      operationId: post_auth_password_reset_confirm
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ token, new_password }'
+      responses:
+        '200':
+          description: 204 No Content or 400 invalid/expired token
+  /auth/password-reset/request:
+    post:
+      summary: Send a password-reset email via SendGrid for the given address if an
+        account exists; always responds the same to avoid r
+      description: Send a password-reset email via SendGrid for the given address
+        if an account exists; always responds the same to avoid revealing registration.
+      operationId: post_auth_password_reset_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email }'
+      responses:
+        '200':
+          description: 202 Accepted
+  /auth/signup:
+    post:
+      summary: Create an account with a valid email and a password meeting requirements,
+        store the password hashed, send a confirmation
+      description: Create an account with a valid email and a password meeting requirements,
+        store the password hashed, send a confirmation email via SendGrid, and sign
+        the student in by returning an opaque session token. Rejects duplicate emails
+        and invalid input.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '{ token, user: { id, email } } or 409 email already registered
+            / 422 validation errors'
+  /translations:
+    get:
+      summary: List the authenticated student's saved translations with languages
+        and date to identify each one. Scoped to the owner on
+      description: List the authenticated student's saved translations with languages
+        and date to identify each one. Scoped to the owner only.
+      operationId: get_translations
+      parameters: []
+      responses:
+        '200':
+          description: '[{ id, source_language, target_language, created_at }]'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Translate pasted transcript text from source to target language via
+        OpenAI and, on success, save it to the student's his
+      description: Translate pasted transcript text from source to target language
+        via OpenAI and, on success, save it to the student's history and return the
+        result. Validates non-empty text, both languages chosen, and warns when source
+        equals target. Fails safely with a retry message if OpenAI errors or no API
+        key is configured.
+      operationId: post_translations
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ source_text, source_language, target_language, confirm_same_language?
+                }'
+      responses:
+        '200':
+          description: '{ id, source_language, target_language, source_text, translated_text,
+            created_at } or 422 validation / 502 translation could not be completed'
+      security:
+      - bearerAuth: []
+  /translations/{id}:
+    get:
+      summary: Return a single saved translation's source text and translated result
+        for the owner, for re-reading, copying or download
+      description: Return a single saved translation's source text and translated
+        result for the owner, for re-reading, copying or downloading.
+      operationId: get_translations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ id, source_language, target_language, source_text, translated_text,
+            created_at } or 404'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete one of the student's saved translations after confirmation so
+        it no longer appears in history. Scoped to the owne
+      description: Delete one of the student's saved translations after confirmation
+        so it no longer appears in history. Scoped to the owner.
+      operationId: delete_translations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 No Content or 404
+      security:
+      - bearerAuth: []
+  /translations/{id}/document:
+    get:
+      summary: Return the translated text as a plain text document (text/plain attachment)
+        clearly marked as an uncertified machine tra
+      description: Return the translated text as a plain text document (text/plain
+        attachment) clearly marked as an uncertified machine translation.
+      operationId: get_translations_id_document
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: text/plain attachment or 404
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - email_verified
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token
+      - expires_at
+      - created_at
+    password_reset_tokens:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token
+      - expires_at
+    translations:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        source_language:
+          type: string
+        target_language:
+          type: string
+        source_text:
+          type: string
+        translated_text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - source_language
+      - target_language
+      - source_text
+      - translated_text
+      - created_at
