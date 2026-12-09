@@ -6,6 +6,8 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { Button, Input, Label } = UI;
 
@@ -16,12 +18,6 @@ const PRODUCT = "Test-demo-mobile";
 const REMEMBERED_EMAIL = "lina.hartmann@stud.uni-mainz.de";
 const LAST_SESSION = "Tue 9 Dec, 14:12";
 const INACTIVITY = "30 minutes";
-
-const OUTCOMES = [
-  { key: "ok", label: "Success" },
-  { key: "invalid", label: "Wrong details" },
-  { key: "down", label: "Service down" },
-];
 
 const FAILURES = {
   invalid: {
@@ -79,7 +75,6 @@ export default function Screen() {
   const [status, setStatus] = React.useState("idle"); // idle | submitting | error | success
   const [failure, setFailure] = React.useState(null); // invalid | down
   const [notice, setNotice] = React.useState("session"); // session | history | null
-  const [outcome, setOutcome] = React.useState("ok");
   const timers = React.useRef([]);
 
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -89,7 +84,7 @@ export default function Screen() {
   const muted = brand.neutralColor;
   const ink = brand.primaryColor;
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const next = {};
     if (!email.trim()) next.email = "Enter the email you signed up with.";
@@ -101,15 +96,22 @@ export default function Screen() {
     if (Object.keys(next).length) return;
 
     setStatus("submitting");
-    later(() => {
-      if (outcome === "ok") {
-        setStatus("success");
-        later(() => navigate("translate"), 700);
-      } else {
+    try {
+      const { data, error } = await api.POST("/auth/login", {
+        body: { email: email.trim(), password },
+      });
+      if (error || !data) {
         setStatus("error");
-        setFailure(outcome);
+        setFailure("invalid");
+        return;
       }
-    }, 900);
+      setSessionToken(data.token);
+      setStatus("success");
+      later(() => navigate("translate"), 700);
+    } catch {
+      setStatus("error");
+      setFailure("down");
+    }
   }
 
   return (
@@ -402,41 +404,6 @@ export default function Screen() {
               </button>
             </li>
           </ul>
-
-          <section
-            className="mt-[36px] px-[21px] py-[16px]"
-            style={{ borderRadius: 50, border: "1px dashed rgba(23,23,23,0.16)" }}
-          >
-            <h2 style={{ fontSize: 15, fontWeight: 600 }}>Preview the sign-in response</h2>
-            <p className="mt-[4px]" style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}>
-              Demo control. Pick what the next log in attempt returns.
-            </p>
-            <div className="mt-[12px] flex flex-wrap gap-[7px]">
-              {OUTCOMES.map((o) => {
-                const on = outcome === o.key;
-                return (
-                  <button
-                    key={o.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setOutcome(o.key)}
-                    className="tdm-press h-[44px] px-[21px]"
-                    style={{
-                      borderRadius: 99,
-                      fontSize: 15,
-                      fontWeight: on ? 600 : 400,
-                      color: on ? "#ffffff" : ink,
-                      backgroundColor: on ? ink : "rgba(255,255,255,0.7)",
-                      border: "1px solid rgba(23,23,23,0.12)",
-                    }}
-                  >
-                    {on ? "Selected: " : ""}
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
         </div>
       </main>
 

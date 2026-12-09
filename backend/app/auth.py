@@ -10,6 +10,7 @@ process, so tokens stop working on restart: fine anywhere except a deployed app,
 platform always sets it.
 """
 
+import hashlib
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -25,6 +26,8 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
+from app.errors import INVALID_CREDENTIALS
+from app.models import Session as UserSession
 from app.models import User
 
 ADMIN_ROLE = "admin"
@@ -101,6 +104,27 @@ def issue_token(user: User) -> str:
     return jwt.encode(claims, _SECRET, algorithm=_ALGORITHM)
 
 
+def create_session(db: Session, user: User, token: str) -> UserSession:
+    """Persists a server-side session for a successful login (AC-004).
+
+    The token itself is never stored, only a hash of it (the same way a password is
+    stored only as a hash): this is a record that a session was created, not a lookup
+    table the login flow depends on, since the token stays self-contained (verified by
+    `current_user` through its signature and expiry, not through this table).
+    """
+    now = datetime.now(UTC)
+    record = UserSession(
+        id=str(uuid4()),
+        user_id=str(getattr(user, _KEY)),
+        token_hash=hashlib.sha256(token.encode()).hexdigest(),
+        created_at=now,
+        expires_at=now + TOKEN_LIFETIME,
+    )
+    db.add(record)
+    db.flush()
+    return record
+
+
 def _refused() -> HTTPException:
     return HTTPException(
         status.HTTP_401_UNAUTHORIZED,
@@ -127,12 +151,22 @@ def current_user(
     return user
 
 
-@router.post("/login")
+@router.post(
+    "/login",
+    responses={
+        INVALID_CREDENTIALS.status_code: {"description": INVALID_CREDENTIALS.message},
+    },
+)
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
+    # AC-005 / NFR-003: the same generic message whether the email is unregistered or the
+    # password is wrong, so neither is told apart from the response.
     user = find_user(session, body.email.strip())
     if user is None or not verify_password(body.password, user.password_hash or ""):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+        raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.message)
+    token = issue_token(user)
+    create_session(session, user, token)
+    session.commit()
+    return LoginResponse(token=token)
 
 
 @router.get("/me")

@@ -24,3 +24,7 @@ INVALID_EMAIL = ErrorCode(422, "Enter a valid email address.")
 WEAK_PASSWORD = ErrorCode(
     422, "Password must be at least 8 characters long and include a letter and a number."
 )
+
+# POST /auth/login (AC-005, NFR-003): wrong email or password. Generic on purpose: it
+# never says which of the two was wrong, nor whether the email has an account.
+INVALID_CREDENTIALS = ErrorCode(401, "Invalid email or password.")
