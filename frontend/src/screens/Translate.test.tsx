@@ -83,4 +83,43 @@ describe("Translate transcript screen", () => {
 
     expect(navigateSpy).toHaveBeenCalledWith("login");
   });
+
+  it("[AC-008] typed or pasted transcript text is accepted and retained in the input field", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const textarea = screen.getByLabelText("Your transcript") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "Pasted transcript text" } });
+
+    expect(textarea.value).toBe("Pasted transcript text");
+  });
+
+  it("[AC-009] offers no upload or OCR option and makes clear that only typed or pasted text is accepted", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+
+    expect(
+      screen.getByText(
+        "Type or paste the text. There is no file upload here: scanned PDFs and photos are not read.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/upload/i)).toBeNull();
+    expect(screen.queryByText(/OCR/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /upload/i })).toBeNull();
+  });
+
+  it("[AC-010] starting a translation with an empty field does not start it and prompts for transcript text", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const textarea = screen.getByLabelText("Your transcript") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    expect(
+      screen.getByText("Enter or paste your transcript text before translating."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
