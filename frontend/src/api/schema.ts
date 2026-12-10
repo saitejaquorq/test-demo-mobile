@@ -118,7 +118,16 @@ export interface paths {
         get: operations["get_translation_translations__translation_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Translation
+         * @description Delete one of the student's saved translations, scoped to its owner (AC-027, AC-028).
+         *
+         *     Not found (unknown id or belonging to someone else) returns the same 404 as the
+         *     other owner-scoped endpoints, so a student can never tell the two apart. Once
+         *     deleted, the translation is gone permanently: it never reappears in history or by
+         *     id, in this session or any later one (AC-028).
+         */
+        delete: operations["delete_translation_translations__translation_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -476,6 +485,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TranslationRead"];
                 };
+            };
+            /** @description Translation not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_translation_translations__translation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                translation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Translation not found. */
             404: {

@@ -12,7 +12,7 @@ import { triggerFileDownload } from "@/lib/api";
 
 const { Button } = UI;
 
-const { ArrowLeft, Check, Download, AlertCircle } = Icons;
+const { ArrowLeft, Check, Download, AlertCircle, Trash } = Icons;
 
 function formatSavedDate(iso) {
   try {
@@ -60,6 +60,9 @@ export default function Screen() {
   const [record, setRecord] = React.useState(null);
   const [copied, setCopied] = React.useState(false);
   const [downloadNote, setDownloadNote] = React.useState(null);
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(null);
 
   const load = React.useCallback(async () => {
     if (!id) {
@@ -126,6 +129,26 @@ export default function Screen() {
       setDownloadNote("Downloaded " + filename + ".");
     } catch {
       setDownloadNote("The download did not complete. Try again.");
+    }
+  }
+
+  async function deleteTranslation() {
+    if (!record) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const { error } = await api.DELETE("/translations/{translation_id}", {
+        params: { path: { translation_id: record.id } },
+      });
+      if (error) {
+        setDeleteError("This translation could not be deleted. Try again.");
+        setDeleting(false);
+        return;
+      }
+      navigate("history");
+    } catch {
+      setDeleteError("This translation could not be deleted. Try again.");
+      setDeleting(false);
     }
   }
 
@@ -278,6 +301,18 @@ export default function Screen() {
                 <Download size={16} aria-hidden="true" />
                 Download plain text
               </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDeleteError(null);
+                  setConfirmingDelete(true);
+                }}
+                className="min-h-[44px]"
+                style={{ borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+              >
+                <Trash size={16} aria-hidden="true" />
+                Delete translation
+              </Button>
             </div>
 
             <p role="status" aria-live="polite" className="mb-[16px] min-h-[21px] text-[15px]">
@@ -310,6 +345,68 @@ export default function Screen() {
           </div>
         </div>
       )}
+
+      {confirmingDelete && record ? (
+        <div
+          role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center p-[16px]"
+          style={{ backgroundColor: "rgba(23,23,23,0.35)" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-translation-heading"
+            className="w-full max-w-sm p-[21px] sm:p-[28px]"
+            style={{ ...glass, backgroundColor: brand.backgroundColor, borderRadius: 28 }}
+          >
+            <h2
+              id="delete-translation-heading"
+              className="flex items-center gap-[7px] font-semibold"
+              style={{ fontSize: 16 }}
+            >
+              <Trash size={16} aria-hidden="true" />
+              Delete this translation?
+            </h2>
+            <p className="mt-[7px]" style={{ fontSize: 15, color: brand.neutralColor }}>
+              This translation will be removed from your account and will no longer appear in your
+              history. This cannot be undone.
+            </p>
+            {deleteError ? (
+              <p role="alert" className="mt-[12px]" style={{ fontSize: 15, color: "#b42318" }}>
+                {deleteError}
+              </p>
+            ) : null}
+            <div className="mt-[21px] flex flex-wrap justify-end gap-[12px]">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  setDeleteError(null);
+                }}
+                disabled={deleting}
+                className="min-h-[44px]"
+                style={{ borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={deleteTranslation}
+                disabled={deleting}
+                className="min-h-[44px]"
+                style={{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  borderRadius: 99,
+                  fontSize: 15,
+                  paddingInline: 21,
+                }}
+              >
+                {deleting ? "Deleting." : "Confirm deletion"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

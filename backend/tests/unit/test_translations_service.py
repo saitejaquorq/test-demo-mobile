@@ -276,6 +276,79 @@ def test_ac026_get_single_translation_for_unknown_id_returns_404(
     assert exc_info.value.status_code == 404
 
 
+def test_ac027_delete_removes_the_translation_from_history(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Course: Calculus I, Grade: A.", "English", "French"), user, session
+        )
+    )
+
+    response = router.delete_translation(saved.id, user, session)
+
+    assert response.status_code == 204
+    assert router.list_translations(user, session) == []
+    rows = session.query(Translation).filter(Translation.id == saved.id).all()
+    assert rows == []
+
+
+def test_ac027_delete_is_refused_for_a_translation_owned_by_another_student(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    maria = _make_user(session, email="maria5@example.com")
+    luis = _make_user(session, email="luis5@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Luis's transcript.", "Portuguese", "English"), luis, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.delete_translation(saved.id, maria, session)
+
+    assert exc_info.value.status_code == 404
+    rows = session.query(Translation).filter(Translation.id == saved.id).all()
+    assert len(rows) == 1
+
+
+def test_ac027_delete_of_an_unknown_id_returns_404(session: Session) -> None:
+    user = _make_user(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.delete_translation("does-not-exist", user, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac028_deleted_translation_cannot_be_revisited_by_id(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Course: History I, Grade: A.", "English", "German"), user, session
+        )
+    )
+
+    router.delete_translation(saved.id, user, session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.get_translation(saved.id, user, session)
+    assert exc_info.value.status_code == 404
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.download_translation_document(saved.id, user, session)
+    assert exc_info.value.status_code == 404
+
+
 def test_ac023_downloaded_document_states_it_is_an_uncertified_machine_translation(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

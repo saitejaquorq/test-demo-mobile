@@ -8,7 +8,7 @@ import { clearSessionToken, setSessionToken } from "@/lib/api";
 import Screen from "./History";
 
 vi.mock("@/api/client", () => ({
-  api: { GET: vi.fn() },
+  api: { GET: vi.fn(), DELETE: vi.fn() },
 }));
 
 const navigateSpy = vi.fn();
@@ -152,5 +152,123 @@ describe("My translations screen", () => {
     fireEvent.click(screen.getByText("Spanish to English"));
 
     expect(navigateSpy).toHaveBeenCalledWith("translation-detail/tr-1");
+  });
+
+  it("[AC-027] deleting a saved translation asks for confirmation before it is removed", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [
+        {
+          id: "tr-1",
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+          sourceText: "Expediente académico",
+          translatedText: "Academic record",
+          createdAt: "2026-12-06T10:00:00Z",
+        },
+      ],
+      error: undefined,
+    });
+
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("Spanish to English")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete Spanish to English" }));
+
+    expect(screen.getByText("Delete this translation?")).toBeInTheDocument();
+    expect(api.DELETE).not.toHaveBeenCalled();
+  });
+
+  it("[AC-027] confirming the deletion removes the translation from history", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [
+        {
+          id: "tr-1",
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+          sourceText: "Expediente académico",
+          translatedText: "Academic record",
+          createdAt: "2026-12-06T10:00:00Z",
+        },
+      ],
+      error: undefined,
+    });
+    (api.DELETE as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: undefined,
+      error: undefined,
+    });
+
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("Spanish to English")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete Spanish to English" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+
+    await waitFor(() =>
+      expect(api.DELETE).toHaveBeenCalledWith(
+        "/translations/{translation_id}",
+        expect.objectContaining({ params: { path: { translation_id: "tr-1" } } }),
+      ),
+    );
+    await waitFor(() => expect(screen.getByText("Nothing saved yet")).toBeInTheDocument());
+    expect(screen.queryByText("Spanish to English")).not.toBeInTheDocument();
+  });
+
+  it("[AC-028] cancelling the deletion keeps the translation in history", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [
+        {
+          id: "tr-1",
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+          sourceText: "Expediente académico",
+          translatedText: "Academic record",
+          createdAt: "2026-12-06T10:00:00Z",
+        },
+      ],
+      error: undefined,
+    });
+
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("Spanish to English")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete Spanish to English" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByText("Delete this translation?")).not.toBeInTheDocument();
+    expect(screen.getByText("Spanish to English")).toBeInTheDocument();
+    expect(api.DELETE).not.toHaveBeenCalled();
+  });
+
+  it("[AC-027] shows an error and keeps the translation when the deletion fails", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [
+        {
+          id: "tr-1",
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+          sourceText: "Expediente académico",
+          translatedText: "Academic record",
+          createdAt: "2026-12-06T10:00:00Z",
+        },
+      ],
+      error: undefined,
+    });
+    (api.DELETE as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: undefined,
+      error: { detail: "server error" },
+    });
+
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("Spanish to English")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete Spanish to English" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("This translation could not be deleted. Try again."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Spanish to English")).toBeInTheDocument();
   });
 });
