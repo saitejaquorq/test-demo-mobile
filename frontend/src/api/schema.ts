@@ -133,10 +133,12 @@ export interface paths {
         };
         /**
          * Download Translation Document
-         * @description The translated text as a downloadable plain-text document (AC-021).
+         * @description The translated text as a downloadable plain-text document (AC-022, AC-023).
          *
          *     The text already carries the uncertified-machine-translation disclaimer (added in
-         *     `create_translation`), so the download states the same thing the screen does.
+         *     `create_translation`), so the download states the same thing the screen does. Sent
+         *     with a `Content-Disposition: attachment` header so the browser downloads it as a
+         *     file rather than displaying it inline (AC-022).
          */
         get: operations["download_translation_document_translations__translation_id__document_get"];
         put?: never;
@@ -475,6 +477,13 @@ export interface operations {
                     "application/json": components["schemas"]["TranslationRead"];
                 };
             };
+            /** @description Translation not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -505,6 +514,13 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Translation not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

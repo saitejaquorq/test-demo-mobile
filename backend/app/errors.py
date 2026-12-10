@@ -64,3 +64,9 @@ TRANSLATION_SERVICE_ERROR = ErrorCode(
 TRANSLATION_SERVICE_UNAVAILABLE = ErrorCode(
     503, "Translation service is not configured. Please try again later."
 )
+
+# GET /translations/{id} and GET /translations/{id}/document (AC-019, AC-022): no
+# translation with that id belongs to the signed-in student. Returned both when the id
+# does not exist at all and when it belongs to someone else, so a student can never tell
+# the two apart (US-010's history is scoped to its owner only).
+TRANSLATION_NOT_FOUND = ErrorCode(404, "Translation not found.")

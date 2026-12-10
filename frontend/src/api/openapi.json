@@ -243,6 +243,9 @@
               }
             }
           },
+          "404": {
+            "description": "Translation not found."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -262,7 +265,7 @@
           "Translations"
         ],
         "summary": "Download Translation Document",
-        "description": "The translated text as a downloadable plain-text document (AC-021).\n\nThe text already carries the uncertified-machine-translation disclaimer (added in\n`create_translation`), so the download states the same thing the screen does.",
+        "description": "The translated text as a downloadable plain-text document (AC-022, AC-023).\n\nThe text already carries the uncertified-machine-translation disclaimer (added in\n`create_translation`), so the download states the same thing the screen does. Sent\nwith a `Content-Disposition: attachment` header so the browser downloads it as a\nfile rather than displaying it inline (AC-022).",
         "operationId": "download_translation_document_translations__translation_id__document_get",
         "security": [
           {
@@ -288,6 +291,9 @@
                 "schema": {}
               }
             }
+          },
+          "404": {
+            "description": "Translation not found."
           },
           "422": {
             "description": "Validation Error",

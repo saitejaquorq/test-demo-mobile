@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { triggerFileDownload } from "@/lib/api";
 
 const { Tabs, Empty } = UI;
 
@@ -189,7 +191,26 @@ export default function Screen() {
     setNotice("Translation copied. " + record.chars + " characters are on your clipboard.");
   };
 
-  const download = () => setNotice("Download started: " + record.file);
+  const download = async () => {
+    try {
+      const { data, error } = await api.GET("/translations/{translation_id}/document", {
+        params: { path: { translation_id: record.id } },
+      });
+      if (error || typeof data !== "string") {
+        setNotice("The download did not complete. Try again.");
+        return;
+      }
+      const filename = "translation-" + record.id + ".txt";
+      triggerFileDownload(filename, data);
+      setNotice(
+        "Downloaded " +
+          filename +
+          ": a plain machine translation with no certification, stamp or notarisation.",
+      );
+    } catch {
+      setNotice("The download did not complete. Try again.");
+    }
+  };
 
   const remove = () => {
     setDeletedIds(deletedIds.concat(record.id));

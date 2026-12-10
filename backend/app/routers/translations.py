@@ -24,6 +24,7 @@ from app.database import get_db
 from app.errors import (
     TRANSLATION_INVALID_LANGUAGE,
     TRANSLATION_LANGUAGE_REQUIRED,
+    TRANSLATION_NOT_FOUND,
     TRANSLATION_SERVICE_ERROR,
     TRANSLATION_SERVICE_UNAVAILABLE,
     TRANSLATION_TEXT_REQUIRED,
@@ -162,11 +163,14 @@ def _owned_translation(translation_id: str, user: User, db: Session) -> Translat
     """The translation `translation_id`, only when it belongs to `user` (AC-025)."""
     record = db.get(Translation, translation_id)
     if record is None or record.user_id != str(user.id):
-        raise HTTPException(404, "Translation not found.")
+        raise HTTPException(TRANSLATION_NOT_FOUND.status_code, TRANSLATION_NOT_FOUND.message)
     return record
 
 
-@router.get("/{translation_id}")
+@router.get(
+    "/{translation_id}",
+    responses={404: {"description": TRANSLATION_NOT_FOUND.message}},
+)
 def get_translation(
     translation_id: str,
     user: Annotated[User, Depends(current_user)],
@@ -177,16 +181,22 @@ def get_translation(
     return TranslationRead.model_validate(record)
 
 
-@router.get("/{translation_id}/document")
+@router.get(
+    "/{translation_id}/document",
+    responses={404: {"description": TRANSLATION_NOT_FOUND.message}},
+)
 def download_translation_document(
     translation_id: str,
     user: Annotated[User, Depends(current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> PlainTextResponse:
-    """The translated text as a downloadable plain-text document (AC-021).
+    """The translated text as a downloadable plain-text document (AC-022, AC-023).
 
     The text already carries the uncertified-machine-translation disclaimer (added in
-    `create_translation`), so the download states the same thing the screen does.
+    `create_translation`), so the download states the same thing the screen does. Sent
+    with a `Content-Disposition: attachment` header so the browser downloads it as a
+    file rather than displaying it inline (AC-022).
     """
     record = _owned_translation(translation_id, user, db)
-    return PlainTextResponse(record.translated_text, media_type="text/plain")
+    headers = {"Content-Disposition": f'attachment; filename="translation-{translation_id}.txt"'}
+    return PlainTextResponse(record.translated_text, media_type="text/plain", headers=headers)

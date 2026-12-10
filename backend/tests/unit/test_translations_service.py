@@ -177,3 +177,75 @@ def test_ac025_list_is_scoped_to_the_signed_in_owner_only(
 
     assert len(maria_rows) == 1
     assert maria_rows[0].source_text == "Maria's transcript."
+
+
+def test_ac022_download_returns_a_plain_text_attachment_of_the_translated_text(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Texto traducido.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Course: Calculus I, Grade: A.", "English", "Spanish"), user, session
+        )
+    )
+
+    response = router.download_translation_document(saved.id, user, session)
+
+    assert response.media_type == "text/plain"
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert "Texto traducido." in response.body.decode()
+
+
+def test_ac022_download_is_refused_for_a_translation_owned_by_another_student(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    maria = _make_user(session, email="maria3@example.com")
+    diego = _make_user(session, email="diego3@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Maria's transcript.", "English", "French"), maria, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.download_translation_document(saved.id, diego, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac022_download_of_an_unknown_id_is_refused(
+    session: Session,
+) -> None:
+    user = _make_user(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.download_translation_document("does-not-exist", user, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac023_downloaded_document_states_it_is_an_uncertified_machine_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Chemie - A, Biologie - B+.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Chemistry - A, Biology - B+.", "English", "German"), user, session
+        )
+    )
+
+    response = router.download_translation_document(saved.id, user, session)
+    body = response.body.decode().lower()
+
+    assert "machine translation" in body
+    assert "not certified" in body or "uncertified" in body
+    assert "notariz" in body or "notaris" in body
+    assert "certified by" not in body
+    assert "stamp" not in body
+    assert "seal" not in body

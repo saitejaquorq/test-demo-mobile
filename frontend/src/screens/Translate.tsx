@@ -8,7 +8,7 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
 import { api } from "@/api/client";
-import { clearSessionToken, getSessionToken } from "@/lib/api";
+import { clearSessionToken, getSessionToken, triggerFileDownload } from "@/lib/api";
 
 const { Button, Textarea, Label, Select, Badge, Empty } = UI;
 
@@ -113,8 +113,10 @@ export default function Screen() {
   const [fieldError, setFieldError] = React.useState(null);
   const [sameWarn, setSameWarn] = React.useState(false);
   const [result, setResult] = React.useState(null);
+  const [resultId, setResultId] = React.useState(null);
   const [copied, setCopied] = React.useState(false);
   const [saved, setSaved] = React.useState(null);
+  const [downloading, setDownloading] = React.useState(false);
   const [history, setHistory] = React.useState(RECENT);
   const [signOutOpen, setSignOutOpen] = React.useState(false);
   const [session, setSession] = React.useState(() => (getSessionToken() ? "active" : "expired"));
@@ -181,6 +183,7 @@ export default function Screen() {
         return;
       }
       setResult(data.translatedText);
+      setResultId(data.id);
       setPhase("done");
       const savedDate = formatSavedDate(data.createdAt);
       setSaved(savedDate);
@@ -228,16 +231,23 @@ export default function Screen() {
     setCopied(true);
   }
 
-  function downloadResult() {
-    setSaved("9 Dec 2026");
+  async function downloadResult() {
+    if (!resultId || downloading) return;
     setCopied(false);
-    setDownloadNote(
-      "transcript-" +
-        sourceLang.toLowerCase().slice(0, 2) +
-        "-to-" +
-        targetLang.toLowerCase().slice(0, 2) +
-        ".txt",
-    );
+    setDownloading(true);
+    try {
+      const { data, error } = await api.GET("/translations/{translation_id}/document", {
+        params: { path: { translation_id: resultId } },
+      });
+      if (error || typeof data !== "string") return;
+      const filename = "translation-" + resultId + ".txt";
+      triggerFileDownload(filename, data);
+      setDownloadNote(filename);
+    } catch {
+      // Download did not complete: no note is shown, the student can try again.
+    } finally {
+      setDownloading(false);
+    }
   }
   const [downloadNote, setDownloadNote] = React.useState(null);
 
@@ -261,6 +271,7 @@ export default function Screen() {
       setSameWarn(false);
       setSaved(null);
       setDownloadNote(null);
+      setResultId(null);
     }
   }
 
