@@ -23,7 +23,6 @@ from app.database import get_db
 from app.errors import (
     TRANSLATION_INVALID_LANGUAGE,
     TRANSLATION_LANGUAGE_REQUIRED,
-    TRANSLATION_SAME_LANGUAGE,
     TRANSLATION_SERVICE_ERROR,
     TRANSLATION_SERVICE_UNAVAILABLE,
     TRANSLATION_TEXT_REQUIRED,
@@ -122,10 +121,8 @@ async def create_translation(
         raise HTTPException(
             TRANSLATION_INVALID_LANGUAGE.status_code, TRANSLATION_INVALID_LANGUAGE.message
         )
-    if source_language.lower() == target_language.lower():
-        raise HTTPException(
-            TRANSLATION_SAME_LANGUAGE.status_code, TRANSLATION_SAME_LANGUAGE.message
-        )
+    # Same source and target language is only a warning (AC-024/TC-028, TC-042): the
+    # translation still completes and is still saved to history with both languages.
 
     try:
         translated = translate_text(text, source_language, target_language)

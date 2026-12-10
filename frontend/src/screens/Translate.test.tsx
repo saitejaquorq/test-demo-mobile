@@ -367,6 +367,29 @@ describe("Translate transcript screen", () => {
     );
   });
 
+  it("[AC-024] a successful translation reflects that it has been saved to the account history", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-905",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    await screen.findByLabelText("Translated transcript text");
+
+    expect(screen.getByText("Saved to your history on 9 Dec 2026.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open this saved translation" })).toBeInTheDocument();
+  });
+
   it("[AC-021] makes clear the result is a machine translation, not a certified or notarised one", async () => {
     setSessionToken(crypto.randomUUID());
     (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({

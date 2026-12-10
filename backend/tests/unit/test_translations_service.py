@@ -1,0 +1,179 @@
+"""Unit tests for saving and listing translations to account history (US-010).
+
+Uses an in-memory SQLite database rather than the project's PostgreSQL fixtures
+(tests/conftest.py), since these are plain unit tests of the route bodies and should not
+require a running database. `translate_text` is monkeypatched, so these never touch the
+network. Each test is named after the acceptance criterion it covers.
+"""
+
+import asyncio
+from collections.abc import Iterator
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.auth import USER_ROLE, ensure_user, find_user
+from app.database import Base
+from app.models import Translation
+from app.routers import translations as router
+from app.translation_service import TranslationServiceError, TranslationServiceUnconfigured
+
+
+@pytest.fixture
+def session() -> Iterator[Session]:
+    engine = create_engine("sqlite:///:memory:", future=True)
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    with factory() as db_session:
+        yield db_session
+    engine.dispose()
+
+
+def _make_user(session: Session, email: str = "maria@example.com"):
+    ensure_user(session, email=email, password="irrelevant-for-this-test", role=USER_ROLE)
+    session.flush()
+    return find_user(session, email)
+
+
+def _request(text: str, source: str, target: str) -> SimpleNamespace:
+    """A stand-in for the FastAPI Request `create_translation` reads its JSON body from."""
+
+    async def _json() -> dict:
+        return {"text": text, "sourceLanguage": source, "targetLanguage": target}
+
+    return SimpleNamespace(headers={"content-type": "application/json"}, json=_json)
+
+
+def test_ac024_a_successful_translation_is_saved_with_languages_and_date(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Texto traducido.")
+
+    result = asyncio.run(
+        router.create_translation(
+            _request("Course: Calculus I, Grade: A.", "English", "Spanish"), user, session
+        )
+    )
+
+    assert result.source_language == "English"
+    assert result.target_language == "Spanish"
+    assert result.created_at is not None
+
+    rows = session.query(Translation).filter(Translation.user_id == str(user.id)).all()
+    assert len(rows) == 1
+    assert rows[0].source_language == "English"
+    assert rows[0].target_language == "Spanish"
+
+
+def test_ac024_a_failed_translation_saves_nothing(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+
+    def _fail(*args, **kwargs):
+        raise TranslationServiceError("boom")
+
+    monkeypatch.setattr(router, "translate_text", _fail)
+
+    with pytest.raises(HTTPException):
+        asyncio.run(
+            router.create_translation(
+                _request("Course: Physics II, Grade: B+.", "English", "French"), user, session
+            )
+        )
+
+    rows = session.query(Translation).filter(Translation.user_id == str(user.id)).all()
+    assert rows == []
+
+
+def test_ac024_an_unconfigured_service_saves_nothing(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+
+    def _unconfigured(*args, **kwargs):
+        raise TranslationServiceUnconfigured("no key")
+
+    monkeypatch.setattr(router, "translate_text", _unconfigured)
+
+    with pytest.raises(HTTPException):
+        asyncio.run(
+            router.create_translation(
+                _request("Course: History I, Grade: A.", "English", "Spanish"), user, session
+            )
+        )
+
+    rows = session.query(Translation).filter(Translation.user_id == str(user.id)).all()
+    assert rows == []
+
+
+def test_ac024_same_source_and_target_language_is_still_saved(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Same wording.")
+
+    result = asyncio.run(
+        router.create_translation(
+            _request("Course: Chemistry I, Grade: A-.", "English", "English"), user, session
+        )
+    )
+
+    assert result.source_language == "English"
+    assert result.target_language == "English"
+
+    rows = session.query(Translation).filter(Translation.user_id == str(user.id)).all()
+    assert len(rows) == 1
+
+
+def test_ac025_list_shows_languages_and_date_for_each_saved_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    asyncio.run(
+        router.create_translation(
+            _request("Course: A, Grade: A.", "English", "Spanish"), user, session
+        )
+    )
+    asyncio.run(
+        router.create_translation(
+            _request("Course: B, Grade: B.", "English", "French"), user, session
+        )
+    )
+
+    rows = router.list_translations(user, session)
+
+    assert len(rows) == 2
+    languages = {(row.source_language, row.target_language) for row in rows}
+    assert languages == {("English", "Spanish"), ("English", "French")}
+    assert all(row.created_at is not None for row in rows)
+
+
+def test_ac025_list_is_scoped_to_the_signed_in_owner_only(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    maria = _make_user(session, email="maria2@example.com")
+    noah = _make_user(session, email="noah2@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    asyncio.run(
+        router.create_translation(
+            _request("Maria's transcript.", "English", "Spanish"), maria, session
+        )
+    )
+    asyncio.run(
+        router.create_translation(
+            _request("Noah's transcript.", "English", "Italian"), noah, session
+        )
+    )
+
+    maria_rows = router.list_translations(maria, session)
+
+    assert len(maria_rows) == 1
+    assert maria_rows[0].source_text == "Maria's transcript."
