@@ -46,3 +46,27 @@ export function clearSessionToken(): void {
     // Nothing to clear if storage was never reachable.
   }
 }
+
+// Saves `content` to the student's device as a file named `filename` (US-009: downloading
+// the translated document). A plain object-URL download: no server redirect, no extra
+// request, works the same for the plain-text document this story downloads.
+export function triggerFileDownload(
+  filename: string,
+  content: string,
+  mimeType = "text/plain",
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const blob = new Blob([content], { type: mimeType });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch {
+    // Download unsupported in this environment (e.g. no Blob/URL support); nothing else to do.
+  }
+}

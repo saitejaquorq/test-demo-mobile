@@ -8,7 +8,7 @@ import { clearSessionToken, getSessionToken, setSessionToken } from "@/lib/api";
 import Screen from "./Translate";
 
 vi.mock("@/api/client", () => ({
-  api: { POST: vi.fn() },
+  api: { POST: vi.fn(), GET: vi.fn() },
 }));
 
 const navigateSpy = vi.fn();
@@ -30,6 +30,26 @@ afterEach(() => {
 });
 
 describe("Translate transcript screen", () => {
+  it("[AC-018] translates the transcript with no payment, card or subscription step blocking it", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { id: "tr-1", translatedText: "Hello", createdAt: "2026-12-09T00:00:00Z" },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByText(/enter your card/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/translations", expect.anything()));
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+  });
+
   it("[AC-006] signing out calls the logout endpoint, ends the local session, and returns to login", async () => {
     setSessionToken(crypto.randomUUID());
     (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -388,6 +408,59 @@ describe("Translate transcript screen", () => {
 
     expect(screen.getByText("Saved to your history on 9 Dec 2026.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open this saved translation" })).toBeInTheDocument();
+  });
+
+  it("[AC-022] downloading the translation fetches the plain document and saves it to the device", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-906",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: "Hello, this is the translated transcript text.\n\nMachine translation, not certified.",
+      error: undefined,
+      response: { status: 200 },
+    });
+    const createObjectURL = vi.fn(() => "blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.assign(window.URL, { createObjectURL, revokeObjectURL });
+    const clickSpy = vi.fn();
+    const originalCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = originalCreateElement(tag);
+      if (tag === "a") el.click = clickSpy;
+      return el;
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    await screen.findByLabelText("Translated transcript text");
+
+    fireEvent.click(screen.getByRole("button", { name: /Download .txt/ }));
+
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith(
+        "/translations/{translation_id}/document",
+        expect.objectContaining({ params: { path: { translation_id: "tr-906" } } }),
+      ),
+    );
+    await waitFor(() => expect(clickSpy).toHaveBeenCalled());
+    expect(createObjectURL).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "Downloaded translation-tr-906.txt, plain text with no stamp or certification.",
+        ),
+      ).toBeInTheDocument(),
+    );
   });
 
   it("[AC-021] makes clear the result is a machine translation, not a certified or notarised one", async () => {

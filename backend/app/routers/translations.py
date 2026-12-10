@@ -14,7 +14,7 @@ API key fails safely, with nothing saved.
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ from app.database import get_db
 from app.errors import (
     TRANSLATION_INVALID_LANGUAGE,
     TRANSLATION_LANGUAGE_REQUIRED,
+    TRANSLATION_NOT_FOUND,
     TRANSLATION_SERVICE_ERROR,
     TRANSLATION_SERVICE_UNAVAILABLE,
     TRANSLATION_TEXT_REQUIRED,
@@ -162,11 +163,14 @@ def _owned_translation(translation_id: str, user: User, db: Session) -> Translat
     """The translation `translation_id`, only when it belongs to `user` (AC-025)."""
     record = db.get(Translation, translation_id)
     if record is None or record.user_id != str(user.id):
-        raise HTTPException(404, "Translation not found.")
+        raise HTTPException(TRANSLATION_NOT_FOUND.status_code, TRANSLATION_NOT_FOUND.message)
     return record
 
 
-@router.get("/{translation_id}")
+@router.get(
+    "/{translation_id}",
+    responses={404: {"description": TRANSLATION_NOT_FOUND.message}},
+)
 def get_translation(
     translation_id: str,
     user: Annotated[User, Depends(current_user)],
@@ -177,16 +181,45 @@ def get_translation(
     return TranslationRead.model_validate(record)
 
 
-@router.get("/{translation_id}/document")
+@router.get(
+    "/{translation_id}/document",
+    responses={404: {"description": TRANSLATION_NOT_FOUND.message}},
+)
 def download_translation_document(
     translation_id: str,
     user: Annotated[User, Depends(current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> PlainTextResponse:
-    """The translated text as a downloadable plain-text document (AC-021).
+    """The translated text as a downloadable plain-text document (AC-022, AC-023).
 
     The text already carries the uncertified-machine-translation disclaimer (added in
-    `create_translation`), so the download states the same thing the screen does.
+    `create_translation`), so the download states the same thing the screen does. Sent
+    with a `Content-Disposition: attachment` header so the browser downloads it as a
+    file rather than displaying it inline (AC-022).
     """
     record = _owned_translation(translation_id, user, db)
-    return PlainTextResponse(record.translated_text, media_type="text/plain")
+    headers = {"Content-Disposition": f'attachment; filename="translation-{translation_id}.txt"'}
+    return PlainTextResponse(record.translated_text, media_type="text/plain", headers=headers)
+
+
+@router.delete(
+    "/{translation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": TRANSLATION_NOT_FOUND.message}},
+)
+def delete_translation(
+    translation_id: str,
+    user: Annotated[User, Depends(current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Delete one of the student's saved translations, scoped to its owner (AC-027, AC-028).
+
+    Not found (unknown id or belonging to someone else) returns the same 404 as the
+    other owner-scoped endpoints, so a student can never tell the two apart. Once
+    deleted, the translation is gone permanently: it never reappears in history or by
+    id, in this session or any later one (AC-028).
+    """
+    record = _owned_translation(translation_id, user, db)
+    db.delete(record)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

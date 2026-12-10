@@ -12,7 +12,7 @@ import { getSessionToken } from "@/lib/api";
 
 const { Button, Empty } = UI;
 
-const { Plus, FileText, AlertCircle } = Icons;
+const { Plus, FileText, AlertCircle, Trash } = Icons;
 
 const PRODUCT = "Test-demo-mobile";
 
@@ -30,6 +30,9 @@ export default function Screen() {
   const navigate = useNavigate();
   const [view, setView] = React.useState(() => (getSessionToken() ? "loading" : "locked"));
   const [rows, setRows] = React.useState([]);
+  const [pendingDelete, setPendingDelete] = React.useState(null);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(null);
 
   const load = React.useCallback(async () => {
     if (!getSessionToken()) {
@@ -53,6 +56,38 @@ export default function Screen() {
   React.useEffect(() => {
     load();
   }, [load]);
+
+  function requestDelete(item) {
+    setDeleteError(null);
+    setPendingDelete(item);
+  }
+
+  function cancelDelete() {
+    setPendingDelete(null);
+    setDeleteError(null);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const { error } = await api.DELETE("/translations/{translation_id}", {
+        params: { path: { translation_id: pendingDelete.id } },
+      });
+      if (error) {
+        setDeleteError("This translation could not be deleted. Try again.");
+        setDeleting(false);
+        return;
+      }
+      setRows((prev) => prev.filter((r) => r.id !== pendingDelete.id));
+      setPendingDelete(null);
+      setDeleting(false);
+    } catch {
+      setDeleteError("This translation could not be deleted. Try again.");
+      setDeleting(false);
+    }
+  }
 
   const glass = {
     backgroundColor: "rgba(255,255,255,0.55)",
@@ -229,7 +264,11 @@ export default function Screen() {
               searchable
               state={listState}
               emptyText="Nothing saved yet. Finished translations land here."
-              onItemClick={() => navigate("translation-detail")}
+              onItemClick={(item) => navigate("translation-detail/" + item.id)}
+              actions={[{ key: "delete", label: "Delete" }]}
+              onAction={(key, item) => {
+                if (key === "delete") requestDelete(item);
+              }}
             />
           </div>
 
@@ -242,6 +281,65 @@ export default function Screen() {
           </p>
         </>
       )}
+
+      {pendingDelete ? (
+        <div
+          role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center p-[16px]"
+          style={{ backgroundColor: "rgba(23,23,23,0.35)" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-translation-heading"
+            className="w-full max-w-sm p-[21px] sm:p-[28px]"
+            style={{ ...glass, backgroundColor: brand.backgroundColor, borderRadius: 28 }}
+          >
+            <h2
+              id="delete-translation-heading"
+              className="flex items-center gap-[7px] font-semibold"
+              style={{ fontSize: 16 }}
+            >
+              <Trash size={16} aria-hidden="true" />
+              Delete this translation?
+            </h2>
+            <p className="mt-[7px]" style={{ fontSize: 15, color: brand.neutralColor }}>
+              {pendingDelete.title} will be removed from your account and will no longer appear in
+              your history. This cannot be undone.
+            </p>
+            {deleteError ? (
+              <p role="alert" className="mt-[12px]" style={{ fontSize: 15, color: "#b42318" }}>
+                {deleteError}
+              </p>
+            ) : null}
+            <div className="mt-[21px] flex flex-wrap justify-end gap-[12px]">
+              <Button
+                variant="secondary"
+                onClick={cancelDelete}
+                disabled={deleting}
+                className="min-h-[44px]"
+                style={{ borderRadius: 99, fontSize: 15, paddingInline: 21 }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="min-h-[44px]"
+                style={{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  borderRadius: 99,
+                  fontSize: 15,
+                  paddingInline: 21,
+                }}
+              >
+                {deleting ? "Deleting." : "Confirm deletion"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
