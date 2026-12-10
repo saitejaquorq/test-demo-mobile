@@ -122,4 +122,72 @@ describe("Translate transcript screen", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("[AC-011] offers a wide range of languages for both the source and the target selector", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const source = screen.getByLabelText("Transcript is written in") as HTMLSelectElement;
+    const target = screen.getByLabelText("Translate into") as HTMLSelectElement;
+
+    const sourceLabels = Array.from(source.options).map((o) => o.label);
+    const targetLabels = Array.from(target.options).map((o) => o.label);
+
+    expect(sourceLabels).toEqual(targetLabels);
+    expect(sourceLabels).toEqual(
+      expect.arrayContaining([
+        "Arabic",
+        "Chinese (Simplified)",
+        "French",
+        "German",
+        "Hindi",
+        "Japanese",
+        "Russian",
+        "Spanish",
+      ]),
+    );
+    expect(sourceLabels.length).toBeGreaterThan(10);
+  });
+
+  it("[AC-012] does not start the translation and prompts to choose both languages when one is missing", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const source = screen.getByLabelText("Transcript is written in") as HTMLSelectElement;
+    fireEvent.change(source, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    expect(screen.getByText("Choose both a source and a target language.")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("[AC-013] warns that source and target are the same before proceeding", () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const target = screen.getByLabelText("Translate into") as HTMLSelectElement;
+    fireEvent.change(target, { target: { value: "Spanish" } });
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    expect(
+      screen.getByText(
+        "Source and target are both Spanish. The text would come back in the same language.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("[AC-013] proceeds with the translation when the student confirms the same-language warning", async () => {
+    setSessionToken(crypto.randomUUID());
+
+    renderScreen();
+    const target = screen.getByLabelText("Translate into") as HTMLSelectElement;
+    fireEvent.change(target, { target: { value: "Spanish" } });
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    fireEvent.click(screen.getByRole("button", { name: "Translate anyway" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Translating Spanish into Spanish."),
+    );
+  });
 });
