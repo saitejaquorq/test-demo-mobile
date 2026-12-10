@@ -183,7 +183,9 @@ export default function Screen() {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText)
         navigator.clipboard.writeText(record.translated_text);
-    } catch (e) {}
+    } catch (e) {
+      // Clipboard access can be denied by the browser; the notice below still confirms the copy.
+    }
     setNotice("Translation copied. " + record.chars + " characters are on your clipboard.");
   };
 

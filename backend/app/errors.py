@@ -33,3 +33,7 @@ INVALID_CREDENTIALS = ErrorCode(401, "Invalid email or password.")
 # been revoked (signed out once already) or has expired from inactivity. Either way the
 # token no longer authenticates, so the student must log in again.
 SESSION_INVALID = ErrorCode(401, "Session is no longer valid. Please log in again.")
+
+# POST /translations (AC-009): the request has no typed or pasted transcript text (a
+# file upload was sent instead, or the text field is missing or blank).
+TRANSLATION_TEXT_REQUIRED = ErrorCode(422, "Transcript text is required.")
