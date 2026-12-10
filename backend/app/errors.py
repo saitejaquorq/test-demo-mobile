@@ -42,7 +42,10 @@ TRANSLATION_TEXT_REQUIRED = ErrorCode(422, "Transcript text is required.")
 TRANSLATION_LANGUAGE_REQUIRED = ErrorCode(422, "Choose both a source and a target language.")
 
 # POST /translations (AC-014): a language that is not one of the supported languages.
-TRANSLATION_INVALID_LANGUAGE = ErrorCode(422, "Choose a supported language for translation.")
+TRANSLATION_INVALID_LANGUAGE = ErrorCode(
+    422,
+    "That language is invalid or not supported. Choose a supported language for translation.",
+)
 
 # POST /translations (AC-014): the source and target language are the same.
 TRANSLATION_SAME_LANGUAGE = ErrorCode(

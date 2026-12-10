@@ -15,6 +15,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -37,6 +38,13 @@ from app.translation_service import (
 )
 
 router = APIRouter(prefix="/translations", tags=["Translations"])
+
+# AC-021: every translation result (on screen and downloaded) must make clear it is an
+# uncertified machine translation, not a certified or notarised official one. Appended to
+# `translated_text` itself (rather than as a separate field) so it is part of the
+# `TranslationRead.translatedText` the API spec already defines, and so it survives
+# unchanged into both the detail view and the downloadable document.
+_MACHINE_TRANSLATION_DISCLAIMER = "Machine translation: not certified or notarized."
 
 
 async def _require_text_body(request: Request) -> dict:
@@ -135,15 +143,50 @@ async def create_translation(
             TRANSLATION_SERVICE_ERROR.status_code, TRANSLATION_SERVICE_ERROR.message
         ) from exc
 
+    translated_with_disclaimer = f"{translated}\n\n{_MACHINE_TRANSLATION_DISCLAIMER}"
     record = Translation(
         id=str(uuid4()),
         user_id=str(user.id),
         source_language=source_language,
         target_language=target_language,
         source_text=text,
-        translated_text=translated,
+        translated_text=translated_with_disclaimer,
     )
     db.add(record)
     db.commit()
     db.refresh(record)
     return TranslationRead.model_validate(record)
+
+
+def _owned_translation(translation_id: str, user: User, db: Session) -> Translation:
+    """The translation `translation_id`, only when it belongs to `user` (AC-025)."""
+    record = db.get(Translation, translation_id)
+    if record is None or record.user_id != str(user.id):
+        raise HTTPException(404, "Translation not found.")
+    return record
+
+
+@router.get("/{translation_id}")
+def get_translation(
+    translation_id: str,
+    user: Annotated[User, Depends(current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> TranslationRead:
+    """A single saved translation, scoped to its owner (AC-019, AC-020, AC-021)."""
+    record = _owned_translation(translation_id, user, db)
+    return TranslationRead.model_validate(record)
+
+
+@router.get("/{translation_id}/document")
+def download_translation_document(
+    translation_id: str,
+    user: Annotated[User, Depends(current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PlainTextResponse:
+    """The translated text as a downloadable plain-text document (AC-021).
+
+    The text already carries the uncertified-machine-translation disclaimer (added in
+    `create_translation`), so the download states the same thing the screen does.
+    """
+    record = _owned_translation(translation_id, user, db)
+    return PlainTextResponse(record.translated_text, media_type="text/plain")
