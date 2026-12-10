@@ -38,3 +38,9 @@ the send instead of failing sign-up. `SESSION_IDLE_TIMEOUT_MINUTES` sets how
 long a session may sit idle before it expires and the student must log in
 again (`POST /auth/logout`, `GET /auth/me`, and any other protected route);
 left unset, it defaults to 30 minutes.
+
+`OPENAI_API_KEY` is required for `POST /translations` to translate transcript
+text (it is the only third party the text is ever sent to). Left unset or
+invalid, every translation attempt fails safely with a clear, retryable
+message and nothing is saved. `OPENAI_TRANSLATION_MODEL` picks the chat model
+used for translation; left unset, it defaults to `gpt-4o-mini`.

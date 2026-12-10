@@ -179,6 +179,18 @@ describe("Translate transcript screen", () => {
 
   it("[AC-013] proceeds with the translation when the student confirms the same-language warning", async () => {
     setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-same",
+        sourceLanguage: "Spanish",
+        targetLanguage: "Spanish",
+        sourceText: "texto",
+        translatedText: "El mismo texto traducido.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
 
     renderScreen();
     const target = screen.getByLabelText("Translate into") as HTMLSelectElement;
@@ -186,8 +198,120 @@ describe("Translate transcript screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
     fireEvent.click(screen.getByRole("button", { name: "Translate anyway" }));
 
+    await waitFor(() => expect(screen.getByText("El mismo texto traducido.")).toBeInTheDocument());
+  });
+
+  it("[AC-014] sends the transcript text and both languages to the translation service and shows the returned translated text", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-900",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Translating Spanish into Spanish."),
+      expect(
+        screen.getByText("Hello, this is the translated transcript text."),
+      ).toBeInTheDocument(),
     );
+    expect(api.POST).toHaveBeenCalledWith(
+      "/translations",
+      expect.objectContaining({
+        body: expect.objectContaining({
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+        }),
+      }),
+    );
+  });
+
+  it("[AC-016] shows a clear retryable message when the translation service is unavailable or errors, and nothing is saved", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: undefined,
+      error: { detail: "bad gateway" },
+      response: { status: 502 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "The translation service did not answer. Nothing was saved to your history and your transcript text is still in the box. Try again.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("Saved to your history on", { exact: false })).toBeNull();
+  });
+
+  it("[AC-016] retrying after a service error calls the service again and shows the translation on success", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({
+        data: undefined,
+        error: { detail: "bad gateway" },
+        response: { status: 502 },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: "tr-901",
+          sourceLanguage: "Spanish",
+          targetLanguage: "English",
+          sourceText: "Hola",
+          translatedText: "Hello again, now translated.",
+          createdAt: "2026-12-09T10:05:00Z",
+        },
+        error: undefined,
+        response: { status: 200 },
+      });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Hello again, now translated.")).toBeInTheDocument(),
+    );
+    expect(api.POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("[AC-017] fails safely with an operator-facing message and no partial result when no API key is configured", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Translation service is not configured. Please try again later." },
+      response: { status: 503 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Translation is switched off")).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText(
+        "Test-demo-mobile has no working key for the translation service (OPENAI_API_KEY is missing or was rejected). Your transcript was not sent anywhere and no result was produced. The operator needs to set the key, then you can translate again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Saved to your history/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open this saved translation" })).toBeNull();
   });
 });

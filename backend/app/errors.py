@@ -37,3 +37,27 @@ SESSION_INVALID = ErrorCode(401, "Session is no longer valid. Please log in agai
 # POST /translations (AC-009): the request has no typed or pasted transcript text (a
 # file upload was sent instead, or the text field is missing or blank).
 TRANSLATION_TEXT_REQUIRED = ErrorCode(422, "Transcript text is required.")
+
+# POST /translations (AC-014): the source or target language was not chosen.
+TRANSLATION_LANGUAGE_REQUIRED = ErrorCode(422, "Choose both a source and a target language.")
+
+# POST /translations (AC-014): a language that is not one of the supported languages.
+TRANSLATION_INVALID_LANGUAGE = ErrorCode(422, "Choose a supported language for translation.")
+
+# POST /translations (AC-014): the source and target language are the same.
+TRANSLATION_SAME_LANGUAGE = ErrorCode(
+    422, "Source and target language are the same; choose two different languages."
+)
+
+# POST /translations (AC-016): the OpenAI translation service was unreachable or
+# returned an error. Nothing is saved; the student sees this message and can retry.
+TRANSLATION_SERVICE_ERROR = ErrorCode(
+    502, "The translation could not be completed. Please try again."
+)
+
+# POST /translations (AC-017, NFR-006): the operator has not configured a valid
+# OPENAI_API_KEY. The attempt fails safely with no partial or successful-looking
+# result; the message points at the operator's configuration, not the student's input.
+TRANSLATION_SERVICE_UNAVAILABLE = ErrorCode(
+    503, "Translation service is not configured. Please try again later."
+)

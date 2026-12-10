@@ -76,6 +76,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Translations
+         * @description The signed-in student's own saved translations, scoped to its owner.
+         */
+        get: operations["list_translations_translations_get"];
+        put?: never;
+        /**
+         * Create Translation
+         * @description Translates typed or pasted transcript text via OpenAI (AC-009, AC-014).
+         *
+         *     Validates the text and both languages before ever calling OpenAI (AC-014); fails
+         *     safely with nothing saved when the service errors or has no API key configured
+         *     (AC-016, AC-017).
+         */
+        post: operations["create_translation_translations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -154,6 +182,31 @@ export interface components {
         SignupResponse: {
             /** Token */
             token: string;
+        };
+        /**
+         * TranslationRead
+         * @description A saved translation (US-004/US-006): what GET and POST /translations return.
+         *
+         *     `translatedText` holds only the OpenAI wording translation (AC-014); grades, GPA and
+         *     scores in `sourceText` must reappear in it unchanged (AC-015), never converted between
+         *     grading systems.
+         */
+        TranslationRead: {
+            /** Id */
+            id: string;
+            /** Sourcelanguage */
+            sourceLanguage: string;
+            /** Targetlanguage */
+            targetLanguage: string;
+            /** Sourcetext */
+            sourceText: string;
+            /** Translatedtext */
+            translatedText: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -291,6 +344,67 @@ export interface operations {
             };
             /** @description Session is no longer valid. Please log in again. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_translations_translations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationRead"][];
+                };
+            };
+        };
+    };
+    create_translation_translations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationRead"];
+                };
+            };
+            /** @description Transcript text is required. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The translation could not be completed. Please try again. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Translation service is not configured. Please try again later. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

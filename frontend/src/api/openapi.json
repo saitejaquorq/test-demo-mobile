@@ -143,6 +143,71 @@
         ]
       }
     },
+    "/translations": {
+      "get": {
+        "tags": [
+          "Translations"
+        ],
+        "summary": "List Translations",
+        "description": "The signed-in student's own saved translations, scoped to its owner.",
+        "operationId": "list_translations_translations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TranslationRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Translations Translations Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Translations"
+        ],
+        "summary": "Create Translation",
+        "description": "Translates typed or pasted transcript text via OpenAI (AC-009, AC-014).\n\nValidates the text and both languages before ever calling OpenAI (AC-014); fails\nsafely with nothing saved when the service errors or has no API key configured\n(AC-016, AC-017).",
+        "operationId": "create_translation_translations_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Transcript text is required."
+          },
+          "502": {
+            "description": "The translation could not be completed. Please try again."
+          },
+          "503": {
+            "description": "Translation service is not configured. Please try again later."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -280,6 +345,46 @@
         ],
         "title": "SignupResponse",
         "description": "What POST /auth/signup returns: an opaque session token, never the password."
+      },
+      "TranslationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "sourceLanguage": {
+            "type": "string",
+            "title": "Sourcelanguage"
+          },
+          "targetLanguage": {
+            "type": "string",
+            "title": "Targetlanguage"
+          },
+          "sourceText": {
+            "type": "string",
+            "title": "Sourcetext"
+          },
+          "translatedText": {
+            "type": "string",
+            "title": "Translatedtext"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sourceLanguage",
+          "targetLanguage",
+          "sourceText",
+          "translatedText",
+          "createdAt"
+        ],
+        "title": "TranslationRead",
+        "description": "A saved translation (US-004/US-006): what GET and POST /translations return.\n\n`translatedText` holds only the OpenAI wording translation (AC-014); grades, GPA and\nscores in `sourceText` must reappear in it unchanged (AC-015), never converted between\ngrading systems."
       },
       "ValidationError": {
         "properties": {

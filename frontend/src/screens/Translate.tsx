@@ -56,22 +56,15 @@ Geología para Ingenieros, 3 créditos, 4.5
 Dibujo Técnico I, 2 créditos, 4.0
 Promedio del periodo: 4.15`;
 
-const SAMPLE_RESULT = `NATIONAL UNIVERSITY OF COLOMBIA
-Faculty of Engineering, Bogota
-Academic transcript
-
-Student: Mariana Restrepo Gaviria
-Identity document: CC 1.014.887
-Programme: Civil Engineering
-Term: 2024-II
-
-Differential Calculus, 4 credits, 4.3
-Mechanics (Physics), 4 credits, 3.8
-Geology for Engineers, 3 credits, 4.5
-Technical Drawing I, 2 credits, 4.0
-Term average: 4.15
-
-Grades are reproduced exactly as issued and have not been converted to another grading scale.`;
+function formatSavedDate(iso) {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  } catch {
+    return "";
+  }
+}
 
 const RECENT = [
   {
@@ -117,7 +110,6 @@ export default function Screen() {
   const [targetLang, setTargetLang] = React.useState("English");
   const [text, setText] = React.useState(SAMPLE_SOURCE);
   const [phase, setPhase] = React.useState("idle"); // idle | translating | done | error-service | error-key
-  const [outcome, setOutcome] = React.useState("success");
   const [fieldError, setFieldError] = React.useState(null);
   const [sameWarn, setSameWarn] = React.useState(false);
   const [result, setResult] = React.useState(null);
@@ -142,40 +134,12 @@ export default function Screen() {
   const pill = { borderRadius: "99px" };
 
   React.useEffect(() => {
-    if (phase !== "translating") return;
-    const t = setTimeout(() => {
-      if (outcome === "service") {
-        setPhase("error-service");
-        return;
-      }
-      if (outcome === "key") {
-        setPhase("error-key");
-        return;
-      }
-      setResult(SAMPLE_RESULT);
-      setPhase("done");
-      setSaved("9 Dec 2026");
-      setHistory((prev) => [
-        {
-          id: "tr-4830",
-          title: sourceLang + " to " + targetLang,
-          subtitle: text.trim().split("\n")[0].slice(0, 54) || "Transcript text",
-          meta: "9 Dec 2026",
-          badge: "Just saved",
-        },
-        ...prev,
-      ]);
-    }, 1100);
-    return () => clearTimeout(t);
-  }, [phase, outcome]);
-
-  React.useEffect(() => {
     if (!copied) return;
     const t = setTimeout(() => setCopied(false), 2400);
     return () => clearTimeout(t);
   }, [copied]);
 
-  function startTranslation(skipSameCheck) {
+  async function startTranslation(skipSameCheck) {
     setSaved(null);
     if (!text.trim()) {
       setFieldError("Enter or paste your transcript text before translating.");
@@ -196,6 +160,43 @@ export default function Screen() {
     setSameWarn(false);
     setResult(null);
     setPhase("translating");
+
+    try {
+      const { data, error, response } = await api.POST("/translations", {
+        body: {
+          text: text.trim(),
+          sourceLanguage: sourceLang,
+          targetLanguage: targetLang,
+        },
+      });
+      if (error || !data) {
+        // AC-016 / AC-017 / NFR-006: nothing is saved and no partial result is shown;
+        // a missing or rejected API key (503) gets the operator-facing message, any
+        // other failure (service down, 502, network error) gets the retryable one.
+        if (response && response.status === 503) {
+          setPhase("error-key");
+        } else {
+          setPhase("error-service");
+        }
+        return;
+      }
+      setResult(data.translatedText);
+      setPhase("done");
+      const savedDate = formatSavedDate(data.createdAt);
+      setSaved(savedDate);
+      setHistory((prev) => [
+        {
+          id: data.id,
+          title: sourceLang + " to " + targetLang,
+          subtitle: text.trim().split("\n")[0].slice(0, 54) || "Transcript text",
+          meta: savedDate,
+          badge: "Just saved",
+        },
+        ...prev,
+      ]);
+    } catch {
+      setPhase("error-service");
+    }
   }
 
   async function signOut() {
@@ -242,19 +243,16 @@ export default function Screen() {
 
   function preview(kind) {
     if (kind === "service") {
-      setOutcome("service");
       setPhase("error-service");
       setResult(null);
     }
     if (kind === "key") {
-      setOutcome("key");
       setPhase("error-key");
       setResult(null);
     }
     if (kind === "expired") setSession("expired");
     if (kind === "no-history") setHistory([]);
     if (kind === "reset") {
-      setOutcome("success");
       setPhase("idle");
       setResult(null);
       setSession("active");
@@ -570,10 +568,7 @@ export default function Screen() {
                       <Button
                         className="tt-focus mt-[12px] min-h-[44px] px-[21px] text-[15px]"
                         style={{ ...pill, backgroundColor: fg, color: bg }}
-                        onClick={() => {
-                          setOutcome("success");
-                          startTranslation(true);
-                        }}
+                        onClick={() => startTranslation(true)}
                       >
                         Try again
                       </Button>
