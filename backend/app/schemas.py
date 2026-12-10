@@ -5,6 +5,8 @@ generated route returns until it has been implemented. Every model is an ApiMode
 so its JSON uses camelCase names (app/api_model.py).
 """
 
+from datetime import datetime
+
 from app.api_model import ApiModel
 
 
@@ -49,3 +51,19 @@ class LogoutResponse(ApiModel):
     """What POST /auth/logout returns: confirmation that the session was revoked (AC-006)."""
 
     message: str = "Signed out."
+
+
+class TranslationRead(ApiModel):
+    """A saved translation (US-004/US-006): what GET and POST /translations return.
+
+    `translatedText` holds only the OpenAI wording translation (AC-014); grades, GPA and
+    scores in `sourceText` must reappear in it unchanged (AC-015), never converted between
+    grading systems.
+    """
+
+    id: str
+    source_language: str
+    target_language: str
+    source_text: str
+    translated_text: str
+    created_at: datetime
