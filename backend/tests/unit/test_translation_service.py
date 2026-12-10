@@ -136,3 +136,45 @@ def test_ac014_is_supported_language_accepts_known_languages_case_insensitively(
 def test_ac014_is_supported_language_rejects_unknown_or_empty_values() -> None:
     assert not svc.is_supported_language("Klingon")
     assert not svc.is_supported_language("")
+
+
+def test_ac031_transcript_text_is_sent_only_to_the_configured_openai_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`translate_text` builds exactly one client (the configured OpenAI one) and makes
+    exactly one call on it, carrying the transcript text, no other outbound destination."""
+    monkeypatch.setenv("OPENAI_API_KEY", "a-configured-key")
+    stub = _StubChatCompletions(result=_completion("Texto traducido."))
+    client_calls: list[dict] = []
+
+    def _fake_openai_client(**kwargs):
+        client_calls.append(kwargs)
+        return _StubClient(stub)
+
+    monkeypatch.setattr(svc.openai, "OpenAI", _fake_openai_client)
+
+    transcript = "Official transcript for Alice Lee, Fall 2025"
+    svc.translate_text(transcript, "English", "Spanish")
+
+    # Exactly one client built, against the configured key, no other destination.
+    assert len(client_calls) == 1
+    assert client_calls[0]["api_key"] == "a-configured-key"
+    # Exactly one outbound call was made, and it is the one carrying the transcript text.
+    assert len(stub.calls) == 1
+    assert stub.calls[0]["messages"][-1]["content"] == transcript
+
+
+def test_ac031_transcript_text_is_never_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Nothing in `translate_text` writes the transcript text to the log: it reaches the
+    translation API only, never any other sink."""
+    monkeypatch.setenv("OPENAI_API_KEY", "a-configured-key")
+    stub = _StubChatCompletions(result=_completion("Texto traducido."))
+    _patch_client(monkeypatch, stub)
+
+    transcript = "Official transcript for Alice Lee, Fall 2025"
+    with caplog.at_level("DEBUG"):
+        svc.translate_text(transcript, "English", "Spanish")
+
+    assert transcript not in caplog.text

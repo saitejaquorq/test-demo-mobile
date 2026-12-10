@@ -8,7 +8,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
-import { triggerFileDownload } from "@/lib/api";
+import { getSessionToken, triggerFileDownload } from "@/lib/api";
 
 const { Button } = UI;
 
@@ -56,7 +56,7 @@ function Pane({ heading, lang, text }) {
 export default function Screen() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [view, setView] = React.useState("loading");
+  const [view, setView] = React.useState(() => (getSessionToken() ? "loading" : "locked"));
   const [record, setRecord] = React.useState(null);
   const [copied, setCopied] = React.useState(false);
   const [downloadNote, setDownloadNote] = React.useState(null);
@@ -65,6 +65,10 @@ export default function Screen() {
   const [deleteError, setDeleteError] = React.useState(null);
 
   const load = React.useCallback(async () => {
+    if (!getSessionToken()) {
+      setView("locked");
+      return;
+    }
     if (!id) {
       setView("not-found");
       return;
@@ -188,6 +192,39 @@ export default function Screen() {
         <ArrowLeft size={16} aria-hidden="true" />
         My translations
       </button>
+
+      {view === "locked" && (
+        <section
+          className="tdd-rise p-[21px] sm:p-[35px] text-center"
+          style={{ ...glass, borderRadius: 50 }}
+        >
+          <h1 className="font-semibold" style={{ fontSize: 16 }}>
+            Your session has ended
+          </h1>
+          <p
+            className="mx-auto mt-[7px] max-w-sm"
+            style={{ fontSize: 15, color: brand.neutralColor }}
+          >
+            Saved translations stay hidden while you are signed out, including on a shared computer.
+            Log in again to open this translation.
+          </p>
+          <div className="mt-[21px]">
+            <Button
+              onClick={() => navigate("login")}
+              className="min-h-[44px]"
+              style={{
+                backgroundColor: brand.primaryColor,
+                color: brand.backgroundColor,
+                borderRadius: 99,
+                fontSize: 15,
+                paddingInline: 21,
+              }}
+            >
+              Log in
+            </Button>
+          </div>
+        </section>
+      )}
 
       {view === "loading" && (
         <section

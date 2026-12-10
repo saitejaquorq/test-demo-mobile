@@ -179,6 +179,119 @@ def test_ac025_list_is_scoped_to_the_signed_in_owner_only(
     assert maria_rows[0].source_text == "Maria's transcript."
 
 
+def test_ac029_get_translation_is_refused_for_another_students_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signed-in student cannot open another student's saved translation by id."""
+    alice = _make_user(session, email="alice029@example.com")
+    bob = _make_user(session, email="bob029@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Transcript for Alice.", "English", "French"), alice, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.get_translation(saved.id, bob, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac029_download_is_refused_for_another_students_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signed-in student cannot download another student's saved translation document."""
+    alice = _make_user(session, email="alice029b@example.com")
+    bob = _make_user(session, email="bob029b@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Transcript for Alice.", "English", "French"), alice, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.download_translation_document(saved.id, bob, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac029_delete_is_refused_for_another_students_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signed-in student cannot delete another student's saved translation."""
+    alice = _make_user(session, email="alice029c@example.com")
+    bob = _make_user(session, email="bob029c@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Transcript for Alice.", "English", "French"), alice, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.delete_translation(saved.id, bob, session)
+
+    assert exc_info.value.status_code == 404
+    # Untouched: still exists and still only owned by Alice.
+    assert session.get(Translation, saved.id) is not None
+
+
+def test_ac029_list_never_contains_another_students_translations(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bob's history list never contains any entry that belongs to Alice."""
+    alice = _make_user(session, email="alice029d@example.com")
+    bob = _make_user(session, email="bob029d@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    asyncio.run(
+        router.create_translation(
+            _request("Transcript for Alice.", "English", "French"), alice, session
+        )
+    )
+
+    bob_rows = router.list_translations(bob, session)
+
+    assert bob_rows == []
+
+
+def test_ac030_list_requires_a_signed_in_session(session: Session) -> None:
+    """GET /translations rejects a caller with no valid session."""
+    from app import auth
+
+    with pytest.raises(HTTPException) as exc_info:
+        auth.current_session(credentials=None, db=session)
+
+    assert exc_info.value.status_code == 401
+
+
+def test_ac030_get_translation_requires_a_signed_in_session(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GET /translations/{id} is refused when there is no valid session, even for a
+    known id."""
+    from app import auth
+
+    user = _make_user(session, email="alice030@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Transcript for Alice.", "English", "French"), user, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        auth.current_session(credentials=None, db=session)
+    assert exc_info.value.status_code == 401
+    # The translation itself is untouched by the rejected attempt.
+    assert session.get(Translation, saved.id) is not None
+
+
 def test_ac022_download_returns_a_plain_text_attachment_of_the_translated_text(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

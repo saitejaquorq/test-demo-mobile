@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
+import { clearSessionToken, setSessionToken } from "@/lib/api";
 
 import Screen from "./TranslationDetail";
 
@@ -34,12 +35,36 @@ function renderScreen(id = RECORD.id) {
   );
 }
 
+beforeEach(() => {
+  setSessionToken(crypto.randomUUID());
+});
+
 afterEach(() => {
+  clearSessionToken();
   vi.clearAllMocks();
 });
 
 describe("Saved translation screen", () => {
+  it("[AC-030] prompts an already signed-out visitor to log in instead of showing the translation", () => {
+    clearSessionToken();
+
+    renderScreen();
+
+    expect(screen.getByText("Your session has ended")).toBeInTheDocument();
+    expect(api.GET).not.toHaveBeenCalled();
+  });
+
+  it("[AC-029][AC-030] navigates to the log in screen from the locked state", () => {
+    clearSessionToken();
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(navigateSpy).toHaveBeenCalledWith("login");
+  });
+
   it("[AC-026] shows a loading state while the translation is fetched", () => {
+    setSessionToken(crypto.randomUUID());
     (api.GET as unknown as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
 
     renderScreen();
