@@ -1,15 +1,16 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Input, Label } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, X, FileText, Clock, AlertCircle, CheckCircle } = Icons;
 
 // Log in - Test-demo-mobile. Pre-sign-in full page, Glass portfolio look.
@@ -17,12 +18,6 @@ const PRODUCT = "Test-demo-mobile";
 const REMEMBERED_EMAIL = "lina.hartmann@stud.uni-mainz.de";
 const LAST_SESSION = "Tue 9 Dec, 14:12";
 const INACTIVITY = "30 minutes";
-
-const OUTCOMES = [
-  { key: "ok", label: "Success" },
-  { key: "invalid", label: "Wrong details" },
-  { key: "down", label: "Service down" },
-];
 
 const FAILURES = {
   invalid: {
@@ -54,7 +49,8 @@ const FIELD = {
   width: "100%",
   paddingLeft: 21,
   paddingRight: 21,
-  transition: "border-color 200ms cubic-bezier(0.2,0.75,0.2,1), background-color 200ms cubic-bezier(0.2,0.75,0.2,1)",
+  transition:
+    "border-color 200ms cubic-bezier(0.2,0.75,0.2,1), background-color 200ms cubic-bezier(0.2,0.75,0.2,1)",
 };
 
 const CSS = `
@@ -79,7 +75,6 @@ export default function Screen() {
   const [status, setStatus] = React.useState("idle"); // idle | submitting | error | success
   const [failure, setFailure] = React.useState(null); // invalid | down
   const [notice, setNotice] = React.useState("session"); // session | history | null
-  const [outcome, setOutcome] = React.useState("ok");
   const timers = React.useRef([]);
 
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -89,7 +84,7 @@ export default function Screen() {
   const muted = brand.neutralColor;
   const ink = brand.primaryColor;
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const next = {};
     if (!email.trim()) next.email = "Enter the email you signed up with.";
@@ -101,15 +96,22 @@ export default function Screen() {
     if (Object.keys(next).length) return;
 
     setStatus("submitting");
-    later(() => {
-      if (outcome === "ok") {
-        setStatus("success");
-        later(() => navigate("translate"), 700);
-      } else {
+    try {
+      const { data, error } = await api.POST("/auth/login", {
+        body: { email: email.trim(), password },
+      });
+      if (error || !data) {
         setStatus("error");
-        setFailure(outcome);
+        setFailure("invalid");
+        return;
       }
-    }, 900);
+      setSessionToken(data.token);
+      setStatus("success");
+      later(() => navigate("translate"), 700);
+    } catch {
+      setStatus("error");
+      setFailure("down");
+    }
   }
 
   return (
@@ -131,13 +133,26 @@ export default function Screen() {
         className="flex items-center justify-between px-[21px] py-[12px]"
         style={{ borderBottom: "1px solid rgba(23,23,23,0.08)", backdropFilter: "blur(14px)" }}
       >
-        <span style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>
+        <span
+          style={{
+            fontFamily: brand.fontHeading,
+            fontSize: 16,
+            fontWeight: 600,
+            letterSpacing: "-0.01em",
+          }}
+        >
           {PRODUCT}
         </span>
         <Button
           variant="secondary"
           className="tdm-press h-[44px] px-[21px]"
-          style={{ borderRadius: 99, fontSize: 15, border: "1px solid rgba(23,23,23,0.12)", backgroundColor: "rgba(255,255,255,0.7)", color: ink }}
+          style={{
+            borderRadius: 99,
+            fontSize: 15,
+            border: "1px solid rgba(23,23,23,0.12)",
+            backgroundColor: "rgba(255,255,255,0.7)",
+            color: ink,
+          }}
           onClick={() => navigate("signup")}
         >
           Create account
@@ -147,7 +162,13 @@ export default function Screen() {
       <main className="flex flex-1 justify-center px-[21px] py-[36px]">
         <div className="w-full" style={{ maxWidth: 440 }}>
           <h1
-            style={{ fontFamily: brand.fontHeading, fontSize: 32, lineHeight: 1.15, fontWeight: 600, letterSpacing: "-0.025em" }}
+            style={{
+              fontFamily: brand.fontHeading,
+              fontSize: 32,
+              lineHeight: 1.15,
+              fontWeight: 600,
+              letterSpacing: "-0.025em",
+            }}
           >
             Log in
           </h1>
@@ -162,7 +183,8 @@ export default function Screen() {
             >
               <Clock size={16} aria-hidden="true" className="mt-[3px] shrink-0" />
               <p style={{ fontSize: 15, lineHeight: 1.5 }}>
-                Your session ended after {INACTIVITY} without activity. Last session: {LAST_SESSION}.
+                Your session ended after {INACTIVITY} without activity. Last session: {LAST_SESSION}
+                .
               </p>
               <button
                 type="button"
@@ -183,8 +205,8 @@ export default function Screen() {
             >
               <AlertCircle size={16} aria-hidden="true" className="mt-[3px] shrink-0" />
               <p style={{ fontSize: 15, lineHeight: 1.5 }}>
-                My translations is locked. Saved transcripts open only for the account that created them, so log in
-                with that email first.
+                My translations is locked. Saved transcripts open only for the account that created
+                them, so log in with that email first.
               </p>
               <button
                 type="button"
@@ -210,7 +232,11 @@ export default function Screen() {
               <div
                 role="alert"
                 className="tdm-rise mb-[21px] flex items-start gap-[12px] px-[21px] py-[16px]"
-                style={{ borderRadius: 50, backgroundColor: "rgba(23,23,23,0.055)", border: "1px solid rgba(23,23,23,0.14)" }}
+                style={{
+                  borderRadius: 50,
+                  backgroundColor: "rgba(23,23,23,0.055)",
+                  border: "1px solid rgba(23,23,23,0.14)",
+                }}
               >
                 <AlertCircle size={16} aria-hidden="true" className="mt-[3px] shrink-0" />
                 <div>
@@ -236,10 +262,17 @@ export default function Screen() {
                 aria-invalid={errors.email ? "true" : undefined}
                 aria-describedby={errors.email ? "login-email-error" : undefined}
                 className="mt-[7px]"
-                style={{ ...FIELD, borderColor: errors.email ? "rgba(23,23,23,0.45)" : "rgba(23,23,23,0.12)" }}
+                style={{
+                  ...FIELD,
+                  borderColor: errors.email ? "rgba(23,23,23,0.45)" : "rgba(23,23,23,0.12)",
+                }}
               />
               {errors.email && (
-                <p id="login-email-error" className="mt-[7px] flex items-center gap-[7px]" style={{ fontSize: 15 }}>
+                <p
+                  id="login-email-error"
+                  className="mt-[7px] flex items-center gap-[7px]"
+                  style={{ fontSize: 15 }}
+                >
                   <AlertCircle size={14} aria-hidden="true" /> {errors.email}
                 </p>
               )}
@@ -260,15 +293,27 @@ export default function Screen() {
                 aria-invalid={errors.password ? "true" : undefined}
                 aria-describedby={errors.password ? "login-password-error" : "login-password-hint"}
                 className="mt-[7px]"
-                style={{ ...FIELD, borderColor: errors.password ? "rgba(23,23,23,0.45)" : "rgba(23,23,23,0.12)" }}
+                style={{
+                  ...FIELD,
+                  borderColor: errors.password ? "rgba(23,23,23,0.45)" : "rgba(23,23,23,0.12)",
+                }}
               />
               {errors.password ? (
-                <p id="login-password-error" className="mt-[7px] flex items-center gap-[7px]" style={{ fontSize: 15 }}>
+                <p
+                  id="login-password-error"
+                  className="mt-[7px] flex items-center gap-[7px]"
+                  style={{ fontSize: 15 }}
+                >
                   <AlertCircle size={14} aria-hidden="true" /> {errors.password}
                 </p>
               ) : (
-                <p id="login-password-hint" className="mt-[7px]" style={{ fontSize: 15, color: muted }}>
-                  Sessions close after {INACTIVITY} of inactivity, and signing out closes them at once.
+                <p
+                  id="login-password-hint"
+                  className="mt-[7px]"
+                  style={{ fontSize: 15, color: muted }}
+                >
+                  Sessions close after {INACTIVITY} of inactivity, and signing out closes them at
+                  once.
                 </p>
               )}
             </div>
@@ -290,14 +335,25 @@ export default function Screen() {
             >
               {busy && <span className="tdm-spin" aria-hidden="true" />}
               {status === "success" && <Check size={16} aria-hidden="true" />}
-              {busy ? "Checking your details" : status === "success" ? "Logged in, opening your workspace" : "Log in"}
+              {busy
+                ? "Checking your details"
+                : status === "success"
+                  ? "Logged in, opening your workspace"
+                  : "Log in"}
             </Button>
 
             <p role="status" className="sr-only">
-              {busy ? "Checking your details" : status === "success" ? "Logged in. Opening your workspace." : ""}
+              {busy
+                ? "Checking your details"
+                : status === "success"
+                  ? "Logged in. Opening your workspace."
+                  : ""}
             </p>
 
-            <div className="my-[21px]" style={{ height: 1, backgroundColor: "rgba(23,23,23,0.1)" }} />
+            <div
+              className="my-[21px]"
+              style={{ height: 1, backgroundColor: "rgba(23,23,23,0.1)" }}
+            />
 
             <p style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}>
               First time here?{" "}
@@ -305,7 +361,13 @@ export default function Screen() {
                 type="button"
                 onClick={() => navigate("signup")}
                 className="tdm-press"
-                style={{ fontSize: 15, fontWeight: 600, color: ink, textDecoration: "underline", textUnderlineOffset: 3 }}
+                style={{
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: ink,
+                  textDecoration: "underline",
+                  textUnderlineOffset: 3,
+                }}
               >
                 Create an account
               </button>{" "}
@@ -314,57 +376,34 @@ export default function Screen() {
           </form>
 
           <ul className="mt-[21px] space-y-[7px]">
-            <li className="flex items-start gap-[7px]" style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}>
+            <li
+              className="flex items-start gap-[7px]"
+              style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}
+            >
               <CheckCircle size={14} aria-hidden="true" className="mt-[4px] shrink-0" />
-              Your saved transcripts are readable only from this account. No other student can open them.
+              Your saved transcripts are readable only from this account. No other student can open
+              them.
             </li>
-            <li className="flex items-start gap-[7px]" style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}>
+            <li
+              className="flex items-start gap-[7px]"
+              style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}
+            >
               <FileText size={14} aria-hidden="true" className="mt-[4px] shrink-0" />
               <button
                 type="button"
                 onClick={() => setNotice("history")}
                 className="tdm-press text-left"
-                style={{ fontSize: 15, color: ink, textDecoration: "underline", textUnderlineOffset: 3 }}
+                style={{
+                  fontSize: 15,
+                  color: ink,
+                  textDecoration: "underline",
+                  textUnderlineOffset: 3,
+                }}
               >
                 Came here looking for My translations?
               </button>
             </li>
           </ul>
-
-          <section
-            className="mt-[36px] px-[21px] py-[16px]"
-            style={{ borderRadius: 50, border: "1px dashed rgba(23,23,23,0.16)" }}
-          >
-            <h2 style={{ fontSize: 15, fontWeight: 600 }}>Preview the sign-in response</h2>
-            <p className="mt-[4px]" style={{ fontSize: 15, color: muted, lineHeight: 1.5 }}>
-              Demo control. Pick what the next log in attempt returns.
-            </p>
-            <div className="mt-[12px] flex flex-wrap gap-[7px]">
-              {OUTCOMES.map((o) => {
-                const on = outcome === o.key;
-                return (
-                  <button
-                    key={o.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setOutcome(o.key)}
-                    className="tdm-press h-[44px] px-[21px]"
-                    style={{
-                      borderRadius: 99,
-                      fontSize: 15,
-                      fontWeight: on ? 600 : 400,
-                      color: on ? "#ffffff" : ink,
-                      backgroundColor: on ? ink : "rgba(255,255,255,0.7)",
-                      border: "1px solid rgba(23,23,23,0.12)",
-                    }}
-                  >
-                    {on ? "Selected: " : ""}
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
         </div>
       </main>
 
@@ -372,7 +411,8 @@ export default function Screen() {
         className="px-[21px] py-[21px] text-center"
         style={{ borderTop: "1px solid rgba(23,23,23,0.08)", fontSize: 15, color: muted }}
       >
-        {PRODUCT} is free to use. No card, no subscription. Transcript text goes only to the translation service.
+        {PRODUCT} is free to use. No card, no subscription. Transcript text goes only to the
+        translation service.
       </footer>
     </div>
   );

@@ -29,3 +29,12 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+Copy `.env.example` to `.env` before running. `DATABASE_URL` points at the
+`db` service in `docker-compose.yml`. `SENDGRID_API_KEY` and
+`SENDGRID_FROM_EMAIL` are only needed to actually send the sign-up
+confirmation email (`POST /auth/signup`); left unset, the app logs and skips
+the send instead of failing sign-up. `SESSION_IDLE_TIMEOUT_MINUTES` sets how
+long a session may sit idle before it expires and the student must log in
+again (`POST /auth/logout`, `GET /auth/me`, and any other protected route);
+left unset, it defaults to 30 minutes.

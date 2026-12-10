@@ -6,20 +6,16 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Input, Label, Checkbox, Badge, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { Check, X, ChevronRight, FileText, Clock, Download, ArrowRight, AlertCircle, CheckCircle } = Icons;
+
+const { Check, X, ChevronRight, FileText, Clock, Download, ArrowRight, AlertCircle, CheckCircle } =
+  Icons;
 
 // Transcripta - Create account (route: signup). Serves US-001 and US-007 only.
 const PRODUCT = "Transcripta";
-
-const TAKEN_EMAILS = [
-  "mariana.ortiz@uniandes.edu.co",
-  "yusuf.demir@std.metu.edu.tr",
-  "anja.kovac@student.uni-lj.si",
-];
 
 const RULES = [
   { key: "len", label: "8 characters or more", test: (v) => v.length >= 8 },
@@ -53,9 +49,6 @@ export default function Screen() {
   const [banner, setBanner] = React.useState(null); // { kind: 'taken' | 'service' }
   const emailRef = React.useRef(null);
   const pwRef = React.useRef(null);
-  const timer = React.useRef(null);
-
-  React.useEffect(() => () => clearTimeout(timer.current), []);
 
   const busy = status === "submitting";
   const fg = "var(--brand-fg)";
@@ -80,21 +73,24 @@ export default function Screen() {
     background: bad ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.78)",
     border: bad ? "1px solid rgba(23, 23, 23, 0.55)" : "1px solid rgba(23, 23, 23, 0.14)",
     boxShadow: "rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset",
-    transition: "border-color 200ms cubic-bezier(0.2, 0.75, 0.2, 1), background 200ms cubic-bezier(0.2, 0.75, 0.2, 1)",
+    transition:
+      "border-color 200ms cubic-bezier(0.2, 0.75, 0.2, 1), background 200ms cubic-bezier(0.2, 0.75, 0.2, 1)",
   });
 
   function validate() {
     const next = {};
     const value = email.trim();
     if (!value) next.email = "Enter the email address you want to sign in with.";
-    else if (!EMAIL_RE.test(value)) next.email = "That is not a complete email address. Check the @ and the part after it.";
+    else if (!EMAIL_RE.test(value))
+      next.email = "That is not a complete email address. Check the @ and the part after it.";
     const missing = RULES.filter((r) => !r.test(password)).map((r) => r.label.toLowerCase());
     if (!password) next.password = "Choose a password of 8 characters or more.";
-    else if (missing.length) next.password = "Your password still needs: " + missing.join(", ") + ".";
+    else if (missing.length)
+      next.password = "Your password still needs: " + missing.join(", ") + ".";
     return next;
   }
 
-  function submit(e) {
+  async function submit(e) {
     if (e) e.preventDefault();
     const next = validate();
     setErrors(next);
@@ -108,24 +104,50 @@ export default function Screen() {
       return;
     }
     setStatus("submitting");
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (TAKEN_EMAILS.indexOf(email.trim().toLowerCase()) !== -1) {
+    try {
+      const { data, error, response } = await api.POST("/auth/signup", {
+        body: { email: email.trim(), password },
+      });
+      if (error || !data) {
         setStatus("idle");
-        setBanner({ kind: "taken" });
-      } else {
-        setStatus("created");
+        if (response && response.status === 409) {
+          setBanner({ kind: "taken" });
+        } else if (response && response.status === 422) {
+          setBanner({ kind: "invalid" });
+        } else {
+          setBanner({ kind: "service" });
+        }
+        return;
       }
-    }, 850);
+      setSessionToken(data.token);
+      setStatus("created");
+    } catch {
+      setStatus("idle");
+      setBanner({ kind: "service" });
+    }
   }
 
   function preview(key) {
-    clearTimeout(timer.current);
-    if (key === "form") { setStatus("idle"); setBanner(null); }
-    if (key === "submitting") { setStatus("submitting"); setBanner(null); }
-    if (key === "taken") { setStatus("idle"); setBanner({ kind: "taken" }); }
-    if (key === "service") { setStatus("idle"); setBanner({ kind: "service" }); }
-    if (key === "created") { setStatus("created"); setBanner(null); }
+    if (key === "form") {
+      setStatus("idle");
+      setBanner(null);
+    }
+    if (key === "submitting") {
+      setStatus("submitting");
+      setBanner(null);
+    }
+    if (key === "taken") {
+      setStatus("idle");
+      setBanner({ kind: "taken" });
+    }
+    if (key === "service") {
+      setStatus("idle");
+      setBanner({ kind: "service" });
+    }
+    if (key === "created") {
+      setStatus("created");
+      setBanner(null);
+    }
   }
 
   const linkBtn = {
@@ -147,7 +169,8 @@ export default function Screen() {
         "--brand-fg": brand.primaryColor,
         "--brand-fg-muted": brand.neutralColor,
         background:
-          "radial-gradient(120% 70% at 50% -10%, rgba(255,255,255,0.9) 0%, rgba(243,243,241,0) 60%), " + brand.backgroundColor,
+          "radial-gradient(120% 70% at 50% -10%, rgba(255,255,255,0.9) 0%, rgba(243,243,241,0) 60%), " +
+          brand.backgroundColor,
         color: brand.primaryColor,
         fontFamily: brand.fontBody,
       }}
@@ -165,17 +188,26 @@ export default function Screen() {
         }
       `}</style>
 
-      <header
-        className="mx-auto flex w-full max-w-[920px] flex-wrap items-center justify-between gap-[12px] px-[21px] py-[16px]"
-      >
+      <header className="mx-auto flex w-full max-w-[920px] flex-wrap items-center justify-between gap-[12px] px-[21px] py-[16px]">
         <div className="flex items-center gap-[12px]">
           <span
             className="flex h-[36px] w-[36px] items-center justify-center"
-            style={{ borderRadius: 99, background: brand.primaryColor, color: brand.backgroundColor }}
+            style={{
+              borderRadius: 99,
+              background: brand.primaryColor,
+              color: brand.backgroundColor,
+            }}
           >
             <FileText size={16} aria-hidden="true" />
           </span>
-          <span style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>
+          <span
+            style={{
+              fontFamily: brand.fontHeading,
+              fontSize: 16,
+              fontWeight: 600,
+              letterSpacing: "-0.01em",
+            }}
+          >
             {PRODUCT}
           </span>
         </div>
@@ -183,7 +215,12 @@ export default function Screen() {
           <span style={{ fontSize: 15, color: muted }} className="hidden sm:inline">
             Already registered?
           </span>
-          <button type="button" className="tr-focus tr-press" style={linkBtn} onClick={() => navigate("login")}>
+          <button
+            type="button"
+            className="tr-focus tr-press"
+            style={linkBtn}
+            onClick={() => navigate("login")}
+          >
             Log in
           </button>
         </div>
@@ -205,13 +242,19 @@ export default function Screen() {
           </Badge>
           <h1
             className="mt-[12px]"
-            style={{ fontFamily: brand.fontHeading, fontSize: 32, lineHeight: 1.15, fontWeight: 600, letterSpacing: "-0.02em" }}
+            style={{
+              fontFamily: brand.fontHeading,
+              fontSize: 32,
+              lineHeight: 1.15,
+              fontWeight: 600,
+              letterSpacing: "-0.02em",
+            }}
           >
             Create your {PRODUCT} account
           </h1>
           <p className="mt-[12px]" style={{ fontSize: 16, lineHeight: 1.55, color: muted }}>
-            Translations of your transcript are saved to this account and are visible only to you. No card details, no
-            subscription, no trial.
+            Translations of your transcript are saved to this account and are visible only to you.
+            No card details, no subscription, no trial.
           </p>
         </div>
 
@@ -219,16 +262,24 @@ export default function Screen() {
           <section className="tr-rise p-[36px]" style={panel()} aria-labelledby="done-heading">
             <span
               className="flex h-[36px] w-[36px] items-center justify-center"
-              style={{ borderRadius: 99, background: brand.primaryColor, color: brand.backgroundColor }}
+              style={{
+                borderRadius: 99,
+                background: brand.primaryColor,
+                color: brand.backgroundColor,
+              }}
             >
               <CheckCircle size={18} aria-hidden="true" />
             </span>
-            <h2 id="done-heading" className="mt-[16px]" style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}>
+            <h2
+              id="done-heading"
+              className="mt-[16px]"
+              style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}
+            >
               Account created, you are signed in
             </h2>
             <p className="mt-[7px]" style={{ fontSize: 16, lineHeight: 1.55, color: muted }}>
-              We saved your account for <span style={{ color: fg }}>{shownEmail}</span>. Your password is stored hashed, never
-              as plain text.
+              We saved your account for <span style={{ color: fg }}>{shownEmail}</span>. Your
+              password is stored hashed, never as plain text.
             </p>
             <div className="mt-[21px] flex flex-wrap gap-[12px]">
               <Button
@@ -265,7 +316,10 @@ export default function Screen() {
           </section>
         ) : (
           <section style={panel({ padding: 36 })} aria-labelledby="form-heading">
-            <h2 id="form-heading" style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}>
+            <h2
+              id="form-heading"
+              style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}
+            >
               Your sign-in details
             </h2>
 
@@ -273,22 +327,38 @@ export default function Screen() {
               <div
                 role="alert"
                 className="tr-rise mt-[16px] flex gap-[12px] p-[16px]"
-                style={{ borderRadius: 36, border: "1px solid rgba(23, 23, 23, 0.35)", background: "rgba(255, 255, 255, 0.9)" }}
+                style={{
+                  borderRadius: 36,
+                  border: "1px solid rgba(23, 23, 23, 0.35)",
+                  background: "rgba(255, 255, 255, 0.9)",
+                }}
               >
                 <AlertCircle size={16} aria-hidden="true" className="mt-[2px] shrink-0" />
                 <div>
                   <p style={{ fontSize: 15, lineHeight: 1.5 }}>
                     {banner.kind === "taken"
                       ? shownEmail + " already has an account, so we did not create another one."
-                      : "We could not reach the accounts service, so nothing was created. Your details are still here."}
+                      : banner.kind === "invalid"
+                        ? "That email or password is not valid. Check the email address and the password requirements, then try again."
+                        : "We could not reach the accounts service, so nothing was created. Your details are still here."}
                   </p>
                   <div className="mt-[7px]">
                     {banner.kind === "taken" ? (
-                      <button type="button" className="tr-focus tr-press" style={linkBtn} onClick={() => navigate("login")}>
+                      <button
+                        type="button"
+                        className="tr-focus tr-press"
+                        style={linkBtn}
+                        onClick={() => navigate("login")}
+                      >
                         Log in with this email
                       </button>
                     ) : (
-                      <button type="button" className="tr-focus tr-press" style={linkBtn} onClick={() => submit()}>
+                      <button
+                        type="button"
+                        className="tr-focus tr-press"
+                        style={linkBtn}
+                        onClick={() => submit()}
+                      >
                         Try creating the account again
                       </button>
                     )}
@@ -299,7 +369,10 @@ export default function Screen() {
 
             <form className="mt-[21px]" onSubmit={submit} noValidate>
               <div>
-                <Label htmlFor="signup-email" style={{ fontSize: 15, fontWeight: 600, display: "block" }}>
+                <Label
+                  htmlFor="signup-email"
+                  style={{ fontSize: 15, fontWeight: 600, display: "block" }}
+                >
                   Email address
                 </Label>
                 <p id="email-hint" className="mt-[4px]" style={{ fontSize: 15, color: muted }}>
@@ -320,7 +393,11 @@ export default function Screen() {
                   style={fieldStyle(!!errors.email)}
                 />
                 {errors.email ? (
-                  <p id="email-error" className="tr-rise mt-[7px] flex items-start gap-[7px]" style={{ fontSize: 15, color: fg }}>
+                  <p
+                    id="email-error"
+                    className="tr-rise mt-[7px] flex items-start gap-[7px]"
+                    style={{ fontSize: 15, color: fg }}
+                  >
                     <X size={14} aria-hidden="true" className="mt-[3px] shrink-0" />
                     <span>{errors.email}</span>
                   </p>
@@ -328,7 +405,10 @@ export default function Screen() {
               </div>
 
               <div className="mt-[21px]">
-                <Label htmlFor="signup-password" style={{ fontSize: 15, fontWeight: 600, display: "block" }}>
+                <Label
+                  htmlFor="signup-password"
+                  style={{ fontSize: 15, fontWeight: 600, display: "block" }}
+                >
                   Password
                 </Label>
                 <p id="pw-hint" className="mt-[4px]" style={{ fontSize: 15, color: muted }}>
@@ -343,12 +423,18 @@ export default function Screen() {
                   disabled={busy}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={errors.password ? "true" : "false"}
-                  aria-describedby={errors.password ? "pw-hint pw-rules pw-error" : "pw-hint pw-rules"}
+                  aria-describedby={
+                    errors.password ? "pw-hint pw-rules pw-error" : "pw-hint pw-rules"
+                  }
                   className="tr-focus mt-[7px]"
                   style={fieldStyle(!!errors.password)}
                 />
                 {errors.password ? (
-                  <p id="pw-error" className="tr-rise mt-[7px] flex items-start gap-[7px]" style={{ fontSize: 15, color: fg }}>
+                  <p
+                    id="pw-error"
+                    className="tr-rise mt-[7px] flex items-start gap-[7px]"
+                    style={{ fontSize: 15, color: fg }}
+                  >
                     <X size={14} aria-hidden="true" className="mt-[3px] shrink-0" />
                     <span>{errors.password}</span>
                   </p>
@@ -358,8 +444,16 @@ export default function Screen() {
                   {RULES.map((r) => {
                     const met = r.test(password);
                     return (
-                      <li key={r.key} className="flex items-center gap-[7px]" style={{ fontSize: 15, color: met ? fg : muted }}>
-                        {met ? <Check size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                      <li
+                        key={r.key}
+                        className="flex items-center gap-[7px]"
+                        style={{ fontSize: 15, color: met ? fg : muted }}
+                      >
+                        {met ? (
+                          <Check size={14} aria-hidden="true" />
+                        ) : (
+                          <ChevronRight size={14} aria-hidden="true" />
+                        )}
                         <span>
                           {r.label}
                           <span className="sr-only">{met ? ": met" : ": not met yet"}</span>
@@ -412,7 +506,12 @@ export default function Screen() {
 
               <p className="mt-[16px] text-center" style={{ fontSize: 15, color: muted }}>
                 Already have an account?{" "}
-                <button type="button" className="tr-focus" style={linkBtn} onClick={() => navigate("login")}>
+                <button
+                  type="button"
+                  className="tr-focus"
+                  style={linkBtn}
+                  onClick={() => navigate("login")}
+                >
                   Log in
                 </button>
               </p>
@@ -421,12 +520,19 @@ export default function Screen() {
         )}
 
         <section className="mt-[21px] p-[36px]" style={panel()} aria-labelledby="sample-heading">
-          <h2 id="sample-heading" style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}>
+          <h2
+            id="sample-heading"
+            style={{ fontFamily: brand.fontHeading, fontSize: 16, fontWeight: 600 }}
+          >
             What an account keeps for you
           </h2>
           <ul className="mt-[12px]">
             {BENEFITS.map((b, i) => (
-              <li key={b} className="flex items-start gap-[12px]" style={{ paddingTop: i === 0 ? 0 : 7 }}>
+              <li
+                key={b}
+                className="flex items-start gap-[12px]"
+                style={{ paddingTop: i === 0 ? 0 : 7 }}
+              >
                 <Check size={15} aria-hidden="true" className="mt-[4px] shrink-0" />
                 <span style={{ fontSize: 15, lineHeight: 1.55, color: muted }}>{b}</span>
               </li>
@@ -437,17 +543,27 @@ export default function Screen() {
 
           <div
             className="p-[16px]"
-            style={{ borderRadius: 36, background: "rgba(23, 23, 23, 0.04)", border: "1px solid rgba(23, 23, 23, 0.08)" }}
+            style={{
+              borderRadius: 36,
+              background: "rgba(23, 23, 23, 0.04)",
+              border: "1px solid rgba(23, 23, 23, 0.08)",
+            }}
           >
             <p style={{ fontSize: 15, color: muted }}>{SAMPLE.from.lang}</p>
-            <p className="mt-[4px]" style={{ fontSize: 16, color: fg, fontVariantNumeric: "tabular-nums" }}>
+            <p
+              className="mt-[4px]"
+              style={{ fontSize: 16, color: fg, fontVariantNumeric: "tabular-nums" }}
+            >
               {SAMPLE.from.line}
             </p>
             <div className="mt-[12px] flex items-center gap-[7px]" style={{ color: muted }}>
               <ArrowRight size={14} aria-hidden="true" />
               <span style={{ fontSize: 15 }}>{SAMPLE.to.lang}</span>
             </div>
-            <p className="mt-[4px]" style={{ fontSize: 16, color: fg, fontVariantNumeric: "tabular-nums" }}>
+            <p
+              className="mt-[4px]"
+              style={{ fontSize: 16, color: fg, fontVariantNumeric: "tabular-nums" }}
+            >
               {SAMPLE.to.line}
             </p>
           </div>
@@ -458,8 +574,8 @@ export default function Screen() {
 
         <footer className="mt-[36px]">
           <p style={{ fontSize: 15, lineHeight: 1.55, color: muted }}>
-            {PRODUCT} is free for students. Signing up, translating, saving and downloading never ask for payment or card
-            details.
+            {PRODUCT} is free for students. Signing up, translating, saving and downloading never
+            ask for payment or card details.
           </p>
           <div
             role="group"
