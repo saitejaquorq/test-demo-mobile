@@ -84,6 +84,31 @@ describe("Create account screen", () => {
     expect(api.POST).not.toHaveBeenCalled();
   });
 
+  it("[AC-018] signs the student up with no payment, card or subscription step blocking them", async () => {
+    const token = crypto.randomUUID();
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { token },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByText(/enter your card/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+
+    fillForm("ana.rezende@usp.br", "goodpass1");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Account created, you are signed in")).toBeInTheDocument(),
+    );
+
+    expect(api.POST).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+  });
+
   it("[AC-003] shows the server's invalid-input message when the API rejects the submission", async () => {
     (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: undefined,

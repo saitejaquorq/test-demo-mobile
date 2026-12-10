@@ -30,6 +30,26 @@ afterEach(() => {
 });
 
 describe("Translate transcript screen", () => {
+  it("[AC-018] translates the transcript with no payment, card or subscription step blocking it", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { id: "tr-1", translatedText: "Hello", createdAt: "2026-12-09T00:00:00Z" },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByText(/enter your card/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/translations", expect.anything()));
+    expect(screen.queryByLabelText(/card number/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /pay|subscribe|upgrade|checkout/i })).toBeNull();
+  });
+
   it("[AC-006] signing out calls the logout endpoint, ends the local session, and returns to login", async () => {
     setSessionToken(crypto.randomUUID());
     (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({

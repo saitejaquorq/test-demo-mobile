@@ -208,6 +208,100 @@
         ]
       }
     },
+    "/translations/{translation_id}": {
+      "get": {
+        "tags": [
+          "Translations"
+        ],
+        "summary": "Get Translation",
+        "description": "A single saved translation, scoped to its owner (AC-019, AC-020, AC-021).",
+        "operationId": "get_translation_translations__translation_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "translation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Translation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/translations/{translation_id}/document": {
+      "get": {
+        "tags": [
+          "Translations"
+        ],
+        "summary": "Download Translation Document",
+        "description": "The translated text as a downloadable plain-text document (AC-021).\n\nThe text already carries the uncertified-machine-translation disclaimer (added in\n`create_translation`), so the download states the same thing the screen does.",
+        "operationId": "download_translation_document_translations__translation_id__document_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "translation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Translation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
