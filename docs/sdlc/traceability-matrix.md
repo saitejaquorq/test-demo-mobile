@@ -9,10 +9,10 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Sign up with email and password | US-001, US-001-T1, US-001-T2, US-001-T3 | 1 | POST /auth/signup, api, db, users, web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Log in to an existing account | US-002 | 1 | POST /auth/login, api, db, sessions, users | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-003 | EPIC-001 | Log out and session expiry | US-003 | 1 | POST /auth/logout, api, db, sessions | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-004 | EPIC-002 | Enter transcript text to translate | US-004 | 1 | web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-001 | EPIC-001 | Sign up with email and password | US-001, US-001-T1, US-001-T2, US-001-T3 | 1 | POST /auth/signup, api, db, users, web | .env.example, README.md, backend/alembic/versions/0002_users_signup.py, backend/app/email.py, backend/app/errors.py +32 more | a1dfd5f | delivered | succeeded | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Log in to an existing account | US-002 | 1 | POST /auth/login, api, db, sessions, users | backend/alembic/versions/0003_sessions.py, backend/app/auth.py, backend/app/errors.py, backend/app/models.py, backend/tests/integration/test_us002_login.py +5 more | 630cc95 | delivered | succeeded | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-003 | EPIC-001 | Log out and session expiry | US-003 | 1 | POST /auth/logout, api, db, sessions | .env.example, README.md, backend/alembic/versions/0004_session_expiry.py, backend/app/auth.py, backend/app/errors.py +10 more | 1cddf92 | delivered | succeeded | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-004 | EPIC-002 | Enter transcript text to translate | US-004 | 1 | web | backend/tests/integration/test_us004_translation.py, frontend/src/screens/Translate.test.tsx | 2c88ce4 | delivered | succeeded | 0 | No tests | 0/3 tested · 0/3 passing | — |
 | US-005 | EPIC-002 | Select source and target languages | US-005 | 2 | web | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
 | US-006 | EPIC-002 | Receive a machine translation of the transcript text | US-006, US-006-T1, US-006-T2, US-006-T3 | 2 | POST /translations, api, openai, translations, web | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
 | US-007 | EPIC-002 | Use the app free of charge | US-007 | 3 | — | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
