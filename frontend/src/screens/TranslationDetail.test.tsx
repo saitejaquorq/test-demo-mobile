@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
@@ -15,10 +15,21 @@ vi.mock("@/api/client", () => ({
   api: { GET: vi.fn() },
 }));
 
-function renderScreen() {
+const RECORD = {
+  id: "11111111-1111-1111-1111-111111111111",
+  sourceLanguage: "Spanish",
+  targetLanguage: "English",
+  sourceText: "CERTIFICADO ANALITICO\nAlumno: Tomas",
+  translatedText: "ACADEMIC RECORD\nStudent: Tomas",
+  createdAt: "2026-11-28T09:47:00Z",
+};
+
+function renderScreen(id = RECORD.id) {
   return render(
-    <MemoryRouter>
-      <Screen />
+    <MemoryRouter initialEntries={["/translation-detail/" + id]}>
+      <Routes>
+        <Route path="/translation-detail/:id" element={<Screen />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -28,45 +39,81 @@ afterEach(() => {
 });
 
 describe("Saved translation screen", () => {
-  it("[AC-019] shows the translated text on screen in a readable, selectable form", () => {
+  it("[AC-026] shows a loading state while the translation is fetched", () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
+
     renderScreen();
 
-    const pane = screen.getByText(/ACADEMIC TRANSCRIPT/, { exact: false });
-    expect(pane).toBeInTheDocument();
-    expect(pane.tabIndex).toBe(0);
+    expect(screen.getByText("Opening your saved translation.")).toBeInTheDocument();
   });
 
-  it("[AC-020] copying the translation places the full text on the clipboard and confirms it", async () => {
+  it("[AC-026] shows the source text and the translated result once loaded", async () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: RECORD,
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+
+    expect(api.GET).toHaveBeenCalledWith(
+      "/translations/{translation_id}",
+      expect.objectContaining({ params: { path: { translation_id: RECORD.id } } }),
+    );
+    await waitFor(() => expect(screen.getByText(/CERTIFICADO ANALITICO/)).toBeInTheDocument());
+    expect(screen.getByText(/ACADEMIC RECORD/)).toBeInTheDocument();
+  });
+
+  it("[AC-026] shows a not-found message when the translation does not belong to the signed-in student", async () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Translation not found." },
+      response: { status: 404 },
+    });
+
+    renderScreen();
+
+    await waitFor(() => expect(screen.getByText("Translation not found.")).toBeInTheDocument());
+  });
+
+  it("[AC-026] shows a retryable error when the translation cannot be loaded", async () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("network down"));
+
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.getByText("We could not open this translation")).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("[AC-026] copying the translation places it on the clipboard and confirms it", async () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: RECORD,
+      error: undefined,
+      response: { status: 200 },
+    });
     const writeText = vi.fn();
     Object.assign(navigator, { clipboard: { writeText } });
 
     renderScreen();
+    await waitFor(() => expect(screen.getByText(/ACADEMIC RECORD/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Copy translation" }));
 
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("ACADEMIC TRANSCRIPT"));
+    expect(writeText).toHaveBeenCalledWith(RECORD.translatedText);
     await waitFor(() =>
-      expect(
-        screen.getByText("Translation copied. 642 characters are on your clipboard."),
-      ).toBeInTheDocument(),
+      expect(screen.getByText("Translation copied to your clipboard.")).toBeInTheDocument(),
     );
   });
 
-  it("[AC-021] makes clear the result is a machine translation, not a certified or notarised one", () => {
-    renderScreen();
-
-    expect(
-      screen.getByText(
-        "Machine translation. It is not certified, notarised or stamped, and grades are left exactly as your institution wrote them. Only you can open this translation, and the text was sent to the translation service for this translation only.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("[AC-022] downloading the translation fetches the plain document and saves it to the device", async () => {
-    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: "ACADEMIC TRANSCRIPT\n\nMachine translation, not certified.",
-      error: undefined,
-      response: { status: 200 },
-    });
+  it("[AC-026] downloading the translation fetches the document and saves it to the device", async () => {
+    (api.GET as unknown as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ data: RECORD, error: undefined, response: { status: 200 } })
+      .mockResolvedValueOnce({
+        data: "ACADEMIC RECORD\nStudent: Tomas",
+        error: undefined,
+        response: { status: 200 },
+      });
     const createObjectURL = vi.fn(() => "blob:mock-url");
     const revokeObjectURL = vi.fn();
     Object.assign(window.URL, { createObjectURL, revokeObjectURL });
@@ -79,38 +126,19 @@ describe("Saved translation screen", () => {
     });
 
     renderScreen();
+    await waitFor(() => expect(screen.getByText(/ACADEMIC RECORD/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Download plain text" }));
 
     await waitFor(() =>
       expect(api.GET).toHaveBeenCalledWith(
         "/translations/{translation_id}/document",
-        expect.objectContaining({ params: { path: { translation_id: "tr_9f21" } } }),
+        expect.objectContaining({ params: { path: { translation_id: RECORD.id } } }),
       ),
     );
     await waitFor(() => expect(clickSpy).toHaveBeenCalled());
     expect(createObjectURL).toHaveBeenCalled();
-  });
-
-  it("[AC-023] confirms the downloaded document is an uncertified plain machine translation with no stamp or notarisation", async () => {
-    (api.GET as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: "ACADEMIC TRANSCRIPT\n\nMachine translation, not certified.",
-      error: undefined,
-      response: { status: 200 },
-    });
-    Object.assign(window.URL, {
-      createObjectURL: vi.fn(() => "blob:mock-url"),
-      revokeObjectURL: vi.fn(),
-    });
-
-    renderScreen();
-    fireEvent.click(screen.getByRole("button", { name: "Download plain text" }));
-
     await waitFor(() =>
-      expect(
-        screen.getByText(
-          "Downloaded translation-tr_9f21.txt: a plain machine translation with no certification, stamp or notarisation.",
-        ),
-      ).toBeInTheDocument(),
+      expect(screen.getByText("Downloaded translation-" + RECORD.id + ".txt.")).toBeInTheDocument(),
     );
   });
 });

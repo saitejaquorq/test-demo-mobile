@@ -151,6 +151,6 @@ describe("My translations screen", () => {
     await waitFor(() => expect(screen.getByText("Spanish to English")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Spanish to English"));
 
-    expect(navigateSpy).toHaveBeenCalledWith("translation-detail");
+    expect(navigateSpy).toHaveBeenCalledWith("translation-detail/tr-1");
   });
 });

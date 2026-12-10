@@ -229,7 +229,7 @@ export default function Screen() {
               searchable
               state={listState}
               emptyText="Nothing saved yet. Finished translations land here."
-              onItemClick={() => navigate("translation-detail")}
+              onItemClick={(item) => navigate("translation-detail/" + item.id)}
             />
           </div>
 

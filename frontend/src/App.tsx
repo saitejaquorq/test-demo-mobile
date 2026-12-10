@@ -57,6 +57,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/translate" element={<Translate />} />
         <Route path="/history" element={<History />} />
+        <Route path="/translation-detail/:id" element={<TranslationDetail />} />
         <Route path="/translation-detail" element={<TranslationDetail />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

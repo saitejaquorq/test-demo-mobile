@@ -228,6 +228,54 @@ def test_ac022_download_of_an_unknown_id_is_refused(
     assert exc_info.value.status_code == 404
 
 
+def test_ac026_get_single_translation_returns_source_and_translated_text(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = _make_user(session)
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Hello everyone")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Bonjour tout le monde", "French", "English"), user, session
+        )
+    )
+
+    result = router.get_translation(saved.id, user, session)
+
+    assert result.source_text == "Bonjour tout le monde"
+    assert "Hello everyone" in result.translated_text
+
+
+def test_ac026_get_single_translation_is_refused_for_another_students_translation(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    maria = _make_user(session, email="maria4@example.com")
+    luis = _make_user(session, email="luis4@example.com")
+    monkeypatch.setattr(router, "translate_text", lambda *a, **kw: "Translated.")
+
+    saved = asyncio.run(
+        router.create_translation(
+            _request("Luis's transcript.", "Spanish", "English"), luis, session
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.get_translation(saved.id, maria, session)
+
+    assert exc_info.value.status_code == 404
+
+
+def test_ac026_get_single_translation_for_unknown_id_returns_404(
+    session: Session,
+) -> None:
+    user = _make_user(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        router.get_translation("does-not-exist", user, session)
+
+    assert exc_info.value.status_code == 404
+
+
 def test_ac023_downloaded_document_states_it_is_an_uncertified_machine_translation(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
