@@ -314,4 +314,83 @@ describe("Translate transcript screen", () => {
     expect(screen.queryByText(/Saved to your history/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Open this saved translation" })).toBeNull();
   });
+
+  it("[AC-019] shows the translated text on screen in a readable, selectable form", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-902",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+
+    const result = await screen.findByLabelText("Translated transcript text");
+    expect(result).toHaveTextContent("Hello, this is the translated transcript text.");
+    expect(result.tabIndex).toBe(0);
+  });
+
+  it("[AC-020] copying the translation places the full text on the clipboard and confirms it", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-903",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const writeText = vi.fn();
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    await screen.findByLabelText("Translated transcript text");
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy translation/ }));
+
+    expect(writeText).toHaveBeenCalledWith("Hello, this is the translated transcript text.");
+    await waitFor(() =>
+      expect(screen.getByText("The full translation is on your clipboard.")).toBeInTheDocument(),
+    );
+  });
+
+  it("[AC-021] makes clear the result is a machine translation, not a certified or notarised one", async () => {
+    setSessionToken(crypto.randomUUID());
+    (api.POST as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        id: "tr-904",
+        sourceLanguage: "Spanish",
+        targetLanguage: "English",
+        sourceText: "Hola transcripcion",
+        translatedText: "Hello, this is the translated transcript text.",
+        createdAt: "2026-12-09T10:00:00Z",
+      },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Translate transcript" }));
+    await screen.findByLabelText("Translated transcript text");
+
+    expect(screen.getByText("Machine translation")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Wording only. Grades, GPA and scores are left exactly as written, and this is not a certified or notarised translation.",
+      ),
+    ).toBeInTheDocument();
+  });
 });
